@@ -1,0 +1,42 @@
+import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { chapters, overlays, style } from "./data";
+
+const SECONDS = 3.5;
+const staged = overlays.filter((overlay) => overlay.layout !== "over");
+
+// A small tag at the top left when a chapter begins. Skipped while a diagram
+// owns the screen, and for the very first chapter (the video has just started).
+export const ChapterTag = () => {
+  const frame = useCurrentFrame();
+  const { fps, height } = useVideoConfig();
+  const s = height / 1080;
+  if (!style.chapter_tag) return null;
+  const index = chapters.findIndex((chapter) => chapter.frame > 0 && frame >= chapter.frame && frame < chapter.frame + SECONDS * fps);
+  if (index < 0) return null;
+  if (staged.some((overlay) => frame >= overlay.from - 6 && frame < overlay.to)) return null;
+  const chapter = chapters[index];
+  const local = frame - chapter.frame;
+  const total = SECONDS * fps;
+  const show = interpolate(local, [0, 8, total - 8, total], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 48 * s,
+        top: 44 * s,
+        display: "flex",
+        alignItems: "stretch",
+        opacity: show,
+        transform: `translateX(${(1 - show) * -20 * s}px)`,
+        willChange: "transform",
+      }}
+    >
+      <div style={{ background: style.colors.accent, color: style.colors.ink, fontSize: 30 * s, fontWeight: 900, padding: `${8 * s}px ${16 * s}px` }}>
+        {String(index + 1).padStart(2, "0")}
+      </div>
+      <div style={{ background: style.colors.paper, color: style.colors.ink, fontSize: 30 * s, fontWeight: 800, padding: `${8 * s}px ${20 * s}px` }}>
+        {chapter.title}
+      </div>
+    </div>
+  );
+};

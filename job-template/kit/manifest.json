@@ -1,0 +1,3 @@
+{
+  "components": ["BigTelop", "Quadrant", "StrikeList", "Balance", "KeyPoints", "Compare"]
+}

@@ -1,0 +1,8 @@
+node_modules/
+output/
+work/
+recording/*
+!recording/README.md
+public/source.mp4
+.DS_Store
+public/fonts/*.ttf

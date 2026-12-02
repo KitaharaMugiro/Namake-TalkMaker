@@ -1,0 +1,35 @@
+{
+  "name": "talk-job",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "status": "node scripts/status.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "ingest": "node scripts/ingest.mjs",
+    "transcribe": "node scripts/transcribe.mjs",
+    "draft": "node scripts/draft-edit.mjs",
+    "validate": "node scripts/validate.mjs",
+    "studio": "node scripts/render.mjs studio",
+    "preview": "node scripts/render.mjs preview",
+    "still": "node scripts/render.mjs still",
+    "build": "node scripts/render.mjs build",
+    "publish-kit": "node scripts/publish-kit.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "budoux": "0.10.5",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

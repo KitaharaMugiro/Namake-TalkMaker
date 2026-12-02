@@ -1,0 +1,9 @@
+node_modules/
+.e2e/
+.DS_Store
+
+# Yours, not the harness: your channel, your requests, your episodes.
+# Keep them in a private place of their own.
+channel/
+requests/
+jobs/
