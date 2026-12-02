@@ -21,6 +21,7 @@
 | 利用者のチャンネルの軸・見た目 | `channel/`（git に入らない）。変えるのは本人 |
 | 制作の規約 | `job-template/AGENTS.md` |
 | 時刻の扱い（素材の秒 → 完成動画のフレーム） | `job-template/lib/timeline.mjs` |
+| 見た目の決まりと値（デザインシステム） | `job-template/design/DESIGN.md`・`job-template/design/tokens.json`。部品は `kit/theme.tsx` 経由でここから読む |
 | ゲートと助言 | `job-template/lib/checks.mjs` |
 | 入力の形と安全の検査 | `src/core/request.mjs` |
 | 方向性の候補（たたき台） | `src/core/candidates.mjs` |
@@ -41,7 +42,8 @@
 6. **外部の道具を自動でインストールしない。** 足りないものは `doctor` が伝える。
 7. **依存は版を固定して足す。** ライセンスを確かめ、README の「利用条件」に書く。
 8. **確かめていないことを確かめたと書かない。** README の「確かめたこと・確かめていないこと」を、変更のたびに実態に合わせる。
-9. **ひな形を変えたら通す。** `npm test` と `node tools/e2e.mjs`（レンダーまで）。図解の見た目を変えたら静止画を目で見る。
+9. **ひな形を変えたら通す。** `npm test` と `node tools/e2e.mjs`（レンダーまで）。図解の見た目を変えたら `node tools/kit-sheet.mjs` で静止画を目で見る。
+9a. **見た目はデザインシステムから。** 部品に大きさ・太さ・色を直に書かない。足りない段階や役割があるなら、先に `design/tokens.json` と `DESIGN.md` に足し、理由を書く。部品を足したら `design/components/` に仕様を書く（テストが確かめる）。
 10. **識別子・コードコメント・コミット件名は英語、文書と CLI のメッセージは日本語。**
 
 ## 4. 設計思想

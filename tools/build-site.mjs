@@ -78,10 +78,11 @@ const encode = (files) => Object.fromEntries([...files].map(([name, bytes]) => [
 fs.writeFileSync(path.join(out, "job-files.json"), JSON.stringify({
   template: encode(readTree(path.join(repo, "job-template"))),
   channel: encode(readTree(path.join(repo, "channel-template"))),
+  fonts: fs.readdirSync(path.join(repo, "job-assets/fonts")).sort(),
 }));
-const style = JSON.parse(fs.readFileSync(path.join(job, "channel/style.json"), "utf8"));
-fs.copyFileSync(path.join(job, "public", style.font.file), path.join(out, style.font.file));
-fs.copyFileSync(path.join(repo, "job-assets/fonts/OFL.txt"), path.join(out, "fonts/OFL.txt"));
+// Every bundled font is served from fonts/: the preview page loads them, and
+// the form puts them into the ZIP.
+fs.cpSync(path.join(repo, "job-assets/fonts"), path.join(out, "fonts"), { recursive: true });
 const version = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8")).version;
 for (const [from, to] of [["kit.html", "kit.html"], ["form.html", "index.html"]]) {
   fs.writeFileSync(path.join(out, to), fs.readFileSync(path.join(repo, "tools/site", from), "utf8").replace("__BUILD__", `v${version}`));

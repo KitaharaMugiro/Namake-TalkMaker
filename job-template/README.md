@@ -57,6 +57,7 @@ npm run publish-kit   # チャプターと公開メモ
 | `plan/talk-memo.md` | 収録中に見るメモ |
 | `plan/edit.json` | 編集計画（カット・字幕・図解・チャプター）。編集の正本 |
 | `recording/` | 収録したファイルを置いてもよい場所（git には入りません）。パスを渡すだけでも構いません |
+| `design/` | デザインシステム（決まり `DESIGN.md`、値 `tokens.json`、部品ごとの仕様） |
 | `kit/` / `overlays/` | 図解の部品 / この動画専用の図解 |
 | `output/` | preview.mp4、final.mp4、静止画 |
 | `reports/` | 検査結果、本人の確認、納品メモ |
@@ -65,4 +66,4 @@ npm run publish-kit   # チャプターと公開メモ
 ## 利用条件
 
 - レンダーには Remotion を使います。Remotion は個人と小さな会社では無料ですが、一定以上の規模の会社での利用には別の条件があります（https://www.remotion.dev/license ）。
-- 同梱フォント（Noto Sans JP）は SIL Open Font License 1.1 です（`public/fonts/OFL.txt`）。
+- 同梱フォント（Noto Sans JP、Inter Tight）は SIL Open Font License 1.1 です（`public/fonts/OFL-*.txt`）。

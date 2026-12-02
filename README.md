@@ -10,7 +10,7 @@
 **入力フォーム**: https://kitaharamugiro.github.io/Namake-TalkMaker/ （フォームを埋めて「ジョブのZIPを生成」を押すと、ZIP がダウンロードされます。入力はブラウザの外に送られません）
 **字幕と図解の見本**: https://kitaharamugiro.github.io/Namake-TalkMaker/kit.html
 
-- **バージョン**: 0.2.0
+- **バージョン**: 0.3.0
 - 設計は [Shin-MotionMaker](https://github.com/kokuren333/Shin-MotionMaker)（Apache-2.0）の考え方を参考にしています。コードは流用していません。
 
 ## 考え方
@@ -131,10 +131,12 @@ node src/cli/main.mjs version
 | --- | --- |
 | `channel-template/` | チャンネルの軸（`CHANNEL.md`）と見た目の設定（`style.json`）のひな形。`channel/` に写して使う。ジョブを作るたびに `channel/` の写しが入る |
 | `job-template/` | ジョブのひな形。`AGENTS.md`（制作エージェントへの指示）、スクリプト、図解の部品 |
+| `job-template/design/` | デザインシステム。決まり（`DESIGN.md`）、値（`tokens.json`）、部品ごとの仕様。図解・字幕・章の札はここから組む |
 | `src/core/` | 入力の検査、方向性の候補、ジョブの組み立て、ZIP。依存なしの純粋なコードで、フォーム・CLI・MCP が共通で使う |
 | `src/host/` / `src/cli/` / `src/mcp/` | ファイルの読み書き / CLI / MCP サーバー |
 | `examples/` | 入力の書き方の例（架空の内容） |
 | `tests/` / `tools/e2e.mjs` | テスト / 合成した素材での通し確認 |
+| `tools/kit-sheet.mjs` / `tools/sheet/` | 図解の静止画を一覧するページを作る（見た目を変えたときの確認用。`.e2e/kit-sheet/index.html`） |
 | `tools/build-site.mjs` / `tools/site/` | GitHub Pages（入力フォームと、字幕と図解の見本）。`main` への push で公開される（`.github/workflows/pages.yml`） |
 
 ## 自分の内容はリポジトリに入れない
@@ -157,6 +159,7 @@ node src/cli/main.mjs version
 - 完成の検査が、完成後に編集計画が変わったとき・チャプターの間隔が足りないときに不合格になり、本人が通しで見ていないときは合格のまま助言を出すこと
 - 入力フォームをブラウザで操作し、「ジョブのZIPを生成」で ZIP がダウンロードされること。その ZIP が、同じ入力から CLI（`generate --zip`）で作った ZIP とバイト単位で一致すること（手元のサーバーと、公開した GitHub Pages の両方で）。展開したジョブで `npm install`・`status`・`ingest`・`validate`・`typecheck` が通ること
 - フォームで、未入力・長すぎる入力の欄が示されること、選んだ `CHANNEL.md` が ZIP に入ること、入力が再読み込み後も残ること、スマホ幅で横にはみ出さないこと
+- 図解の6つの部品・字幕・章の札を、静止画にして目で見たこと（全画面と、話者の横に出す狭い画面）
 - MCP サーバーに MCP クライアントからつなぎ、5つのツールが動くこと、root の外へ出るパスとリンクが拒否されること
 
 **確かめていないこと**
@@ -177,4 +180,4 @@ node src/cli/main.mjs version
 
 - レンダーに使う Remotion は本体に同梱せず、ジョブが `npm install` で導入します。個人と小さな会社では無料ですが、一定以上の規模の会社での利用には別の条件があります（https://www.remotion.dev/license ）。
 - MCP サーバーは `@modelcontextprotocol/sdk`（MIT）を使います。コア・CLI・フォームはこれに依存しません。
-- 同梱フォント Noto Sans JP は SIL Open Font License 1.1 です（`job-assets/fonts/OFL.txt`）。
+- 同梱フォントは Noto Sans JP と Inter Tight で、どちらも SIL Open Font License 1.1 です（`job-assets/fonts/OFL-*.txt`）。

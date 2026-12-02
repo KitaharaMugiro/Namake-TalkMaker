@@ -28,9 +28,10 @@ export type ResolvedOverlay = {
 export type ResolvedChapter = { index: number; frame: number; seconds: number; title: string };
 
 export type Style = {
-  colors: { paper: string; ink: string; accent: string; self: string; muted: string; line: string };
-  font: { family: string; file: string };
-  caption: { font_size: number; max_lines: number; bottom: number; width: number };
+  colors: Record<string, string>;
+  font?: { family: string; file: string };
+  fonts?: Record<string, { family: string; style?: string; files: Record<string, string> }>;
+  caption: { style?: "cushion" | "outline" | "box"; font_size: number; max_lines: number; bottom: number; width: number };
   speaker: { focus_x: number };
   chapter_tag: boolean;
 };
@@ -39,7 +40,7 @@ type Bgm = { file: string; volume?: number } | null;
 
 export const project = projectJson as { title: string; video: { width: number; height: number; fps: number } };
 export const video = project.video;
-export const style = styleJson as Style;
+export const style = styleJson as unknown as Style;
 export const source = sourceJson as { ingested: boolean; file?: string };
 export const edit = editJson as { bgm?: Bgm };
 

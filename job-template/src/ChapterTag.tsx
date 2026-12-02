@@ -1,4 +1,5 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { colors, radius, space, type } from "../kit/theme";
 import { chapters, overlays, style } from "./data";
 
 const SECONDS = 3.5;
@@ -18,25 +19,27 @@ export const ChapterTag = () => {
   const local = frame - chapter.frame;
   const total = SECONDS * fps;
   const show = interpolate(local, [0, 8, total - 8, total], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const disc = space[5] * s;
   return (
     <div
       style={{
         position: "absolute",
-        left: 48 * s,
-        top: 44 * s,
+        left: space[6] * s,
+        top: space[5] * s,
         display: "flex",
-        alignItems: "stretch",
+        alignItems: "center",
+        gap: space[2] * s,
+        padding: `${space[1] * s}px ${space[4] * s}px ${space[1] * s}px ${space[1] * s}px`,
+        background: colors.paper,
+        color: colors.ink,
+        borderRadius: radius.pill,
         opacity: show,
-        transform: `translateX(${(1 - show) * -20 * s}px)`,
+        transform: `translateX(${(1 - show) * -space[3] * s}px)`,
         willChange: "transform",
       }}
     >
-      <div style={{ background: style.colors.accent, color: style.colors.ink, fontSize: 30 * s, fontWeight: 900, padding: `${8 * s}px ${16 * s}px` }}>
-        {String(index + 1).padStart(2, "0")}
-      </div>
-      <div style={{ background: style.colors.paper, color: style.colors.ink, fontSize: 30 * s, fontWeight: 800, padding: `${8 * s}px ${20 * s}px` }}>
-        {chapter.title}
-      </div>
+      <div style={{ width: disc, height: disc, borderRadius: "50%", background: colors.key, color: colors["on-key"], display: "flex", alignItems: "center", justifyContent: "center", ...type("label", s), letterSpacing: "0", lineHeight: 1 }}>{index + 1}</div>
+      <div style={type("label", s)}>{chapter.title}</div>
     </div>
   );
 };

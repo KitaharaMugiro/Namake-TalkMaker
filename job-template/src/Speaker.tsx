@@ -8,8 +8,8 @@ const staged = overlays.filter((overlay) => overlay.layout !== "over");
 const StandIn = () => (
   <AbsoluteFill
     style={{
-      background: "#2B2722",
-      color: style.colors.muted,
+      background: "#3A3F3C",
+      color: "#9AA3A0",
       alignItems: "center",
       justifyContent: "center",
       fontSize: 34,

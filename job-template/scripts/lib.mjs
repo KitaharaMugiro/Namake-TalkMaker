@@ -2,6 +2,7 @@
 // Child processes are started without a shell, with array arguments, so paths
 // with spaces or Japanese characters work.
 
+import { fontFaces } from "../lib/fonts.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -61,14 +62,15 @@ export function prepare() {
 // the job lives in.
 function restoreFonts() {
   const style = readJson("channel/style.json", {});
-  const file = style.font?.file;
-  if (!file || exists(`public/${file}`)) return;
-  const shared = rel("..", "..", "job-assets", "fonts", path.basename(file));
-  if (!fs.existsSync(shared)) {
-    throw new Error(`フォント public/${file} がありません。リポジトリのルートで namake generate <request.json> --force を実行すると戻ります。`);
+  for (const { file } of fontFaces(style)) {
+    if (exists(`public/${file}`)) continue;
+    const shared = rel("..", "..", "job-assets", "fonts", path.basename(file));
+    if (!fs.existsSync(shared)) {
+      throw new Error(`フォント public/${file} がありません。リポジトリのルートで namake generate <request.json> --force を実行すると戻ります。`);
+    }
+    fs.mkdirSync(path.dirname(rel("public", file)), { recursive: true });
+    fs.copyFileSync(shared, rel("public", file));
   }
-  fs.mkdirSync(path.dirname(rel("public", file)), { recursive: true });
-  fs.copyFileSync(shared, rel("public", file));
 }
 
 /** `--key=value` and `--flag` after the script name; everything else is positional. */

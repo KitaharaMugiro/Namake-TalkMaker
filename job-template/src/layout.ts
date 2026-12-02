@@ -27,7 +27,7 @@ export function speakerRect(layout: Layout, width: number, height: number): Rect
   if (layout === "side") return { x: 0, y: 0, w: width * SIDE_SPLIT, h: height, r: 0 };
   if (layout === "full" || layout === "solo") {
     const w = width * 0.18;
-    return { x: width - w - 40 * s, y: 40 * s, w, h: (w * 9) / 16, r: 14 * s };
+    return { x: width - w - 96 * s, y: 64 * s, w, h: (w * 9) / 16, r: 32 * s };
   }
   return { x: 0, y: 0, w: width, h: height, r: 0 };
 }

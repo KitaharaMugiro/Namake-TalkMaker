@@ -1,11 +1,11 @@
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { kitRegistry } from "../kit";
-import { fontFamily, type Area } from "../kit/theme";
+import { backdrop, fontFamily, type Area } from "../kit/theme";
 import { episodeRegistry } from "../overlays";
 import { Captions } from "./Captions";
 import { ChapterTag } from "./ChapterTag";
 import { Speaker } from "./Speaker";
-import { edit, overlays, style, type ResolvedOverlay } from "./data";
+import { edit, overlays, type ResolvedOverlay } from "./data";
 import { panelRect, progress } from "./layout";
 
 const registry = { ...kitRegistry, ...episodeRegistry };
@@ -41,7 +41,7 @@ const Overlay = ({ overlay }: { overlay: ResolvedOverlay }) => {
         width: rect.w,
         height: rect.h,
         overflow: "hidden",
-        background: isStage ? style.colors.paper : "transparent",
+        background: "transparent",
         opacity: t,
         transform: overlay.layout === "side" ? `translateX(${(1 - t) * 48}px)` : undefined,
         willChange: "transform",
@@ -59,7 +59,7 @@ const overlaySequence = (overlay: ResolvedOverlay) => (
 );
 
 export const MainVideo = () => (
-  <AbsoluteFill style={{ backgroundColor: style.colors.ink, fontFamily, isolation: "isolate" }}>
+  <AbsoluteFill style={{ backgroundColor: backdrop, fontFamily, isolation: "isolate" }}>
     {staged.map(overlaySequence)}
     <Speaker />
     {onTop.map(overlaySequence)}

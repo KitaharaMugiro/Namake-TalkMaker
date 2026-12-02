@@ -53,7 +53,7 @@ test("generate writes a job, and --force keeps what was written in it", () => {
   const requestPath = path.join(repoRoot, "examples/sample/request.json");
   const request = readRequestFile(requestPath);
   const first = generateJob({ request, outDir: out });
-  for (const file of ["AGENTS.md", "project.json", "brief.md", "plan/script.md", "plan/edit.json", "channel/CHANNEL.md", "public/fonts/NotoSansJP-Variable.ttf", ".gitignore", "scripts/render.mjs", "kit/Quadrant.tsx"]) {
+  for (const file of ["AGENTS.md", "project.json", "brief.md", "plan/script.md", "plan/edit.json", "channel/CHANNEL.md", "public/fonts/NotoSansJP-Variable.ttf", "public/fonts/InterTight-Variable.ttf", ".gitignore", "scripts/render.mjs", "kit/Quadrant.tsx"]) {
     assert.ok(fs.existsSync(path.join(first.job_dir, file)), file);
   }
   assert.throws(() => generateJob({ request, outDir: out }), /すでにあります/);
@@ -153,4 +153,28 @@ test("generate --zip and --recording", () => {
   assert.ok(!fs.existsSync(path.join(folder.job_dir, "recording", "take.mov")), "the recording is not copied");
   assert.throws(() => generateJob({ request, outDir: out, force: true, recording: path.join(out, "missing.mov") }), /収録ファイルがありません/);
   fs.rmSync(out, { recursive: true, force: true });
+});
+
+test("the design system: every component is documented and draws from the tokens", () => {
+  const design = path.join(repoRoot, "job-template/design");
+  const tokens = JSON.parse(fs.readFileSync(path.join(design, "tokens.json"), "utf8"));
+  assert.deepEqual(tokens.type.scale.map((step) => step.name), ["display", "headline", "title", "telop", "label", "caption", "note"]);
+  for (const entry of [...tokens.color, ...tokens.type.scale, ...tokens.space, ...tokens.radius, ...tokens.stroke, ...tokens.motion.tokens]) {
+    assert.ok(entry.usage && entry.usage.length > 4, `${entry.name} needs a usage`);
+  }
+  const rules = fs.readFileSync(path.join(design, "DESIGN.md"), "utf8");
+  const kit = path.join(repoRoot, "job-template/kit");
+  for (const name of JSON.parse(fs.readFileSync(path.join(kit, "manifest.json"), "utf8")).components) {
+    assert.ok(fs.existsSync(path.join(design, "components", `${name}.md`)), `${name} has no design/components page`);
+    assert.ok(rules.includes(`\`${name}\``), `${name} is not in DESIGN.md`);
+    const source = fs.readFileSync(path.join(kit, `${name}.tsx`), "utf8");
+    // Sizes, weights and colours come from the tokens, never from a value written in a component.
+    assert.equal(/fontSize: \d|fontWeight: \d/.test(source), false, `${name} sets type outside the scale`);
+    assert.equal(/#[0-9a-fA-F]{6}\b/.test(source), false, `${name} writes a colour of its own`);
+    assert.equal(/boxShadow|textShadow|linear-gradient|border: /.test(source), false, `${name} uses a shadow, a gradient or an outline`);
+  }
+  // The channel template gives a value to every colour role, and a font to the scale.
+  const style = JSON.parse(fs.readFileSync(path.join(repoRoot, "channel-template/style.json"), "utf8"));
+  for (const role of tokens.color) assert.ok(/^#[0-9A-Fa-f]{6}$/.test(style.colors[role.name]), role.name);
+  assert.ok(style.fonts.text.family);
 });

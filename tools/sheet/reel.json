@@ -1,0 +1,16 @@
+{"version":1,"keep":[],"captions":[
+ {"start":0.3,"end":3.0,"text":"世の中の続け方を並べると、こうなります"},
+ {"start":3.2,"end":6.6,"text":"自分がいるのは*左下*です"},
+ {"start":7.6,"end":10.4,"text":"ジョギングも筋トレも早起きも、全部やめました"},
+ {"start":10.6,"end":13.4,"text":"最後に残ったのが散歩でした"},
+ {"start":14.4,"end":19.0,"text":"続いた理由は三つあります"},
+ {"start":20.0,"end":25.0,"text":"目標は決めないほうを選びました"},
+ {"start":26.0,"end":30.6,"text":"計画のほうが、いつも重かったんです"}],
+ "overlays":[
+ {"id":"q","component":"Quadrant","layout":"side","start":0.2,"end":6.8,"props":{"title":"どう続けるか","x":["一人でやる","誰かとやる"],"y":["毎日","気が向いたら"],"items":[{"label":"日課の人","sub":"毎朝ひとりで","x":-0.55,"y":-0.55},{"label":"部活","sub":"決まった曜日に","x":0.5,"y":-0.78},{"label":"朝ラン","sub":"仲間と毎朝","x":0.5,"y":-0.32},{"label":"誘われたら","sub":"友達次第","x":0.5,"y":0.55},{"label":"自分","x":-0.55,"y":0.55,"me":true}]}},
+ {"id":"s","component":"StrikeList","layout":"full","start":7.4,"end":13.6,"props":{"title":"やめたものを*消していく*","items":["ジョギング","筋トレ","早起き","散歩"],"keep":"散歩"}},
+ {"id":"k","component":"KeyPoints","layout":"full","start":14.2,"end":19.2,"props":{"title":"続いた理由","points":["距離を決めない","時間を決めない","*記録しない*"]}},
+ {"id":"c","component":"Compare","layout":"solo","start":19.8,"end":25.2,"props":{"title":"続け方","left":{"title":"目標を決める","lines":["毎日30分","記録をつける"]},"right":{"title":"決めない","lines":["歩きたいだけ歩く","休んでも戻ればいい"]},"pick":"right"}},
+ {"id":"b","component":"Balance","layout":"full","start":25.8,"end":30.8,"props":{"title":"どっちが重い？","left":{"label":"計画","sub":"立てるのは楽しい"},"right":{"label":"実行","sub":"続かない"},"heavier":"left"}},
+ {"id":"t","component":"BigTelop","layout":"over","captions":"hide","start":31.4,"end":35,"props":{"text":"続けるより、\n*戻ってくる*","sub":"三か月歩いて分かったこと"}}],
+ "chapters":[],"bgm":null}

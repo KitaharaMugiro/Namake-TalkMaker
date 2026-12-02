@@ -1,18 +1,32 @@
 {
   "colors": {
-    "paper": "#F3EFE6",
-    "ink": "#16130F",
-    "accent": "#FF5A1F",
-    "self": "#1F6F5C",
-    "muted": "#8C857A",
-    "line": "#16130F"
+    "canvas": "#F4F2EC",
+    "paper": "#FFFFFF",
+    "ink": "#242424",
+    "ink-muted": "#6A6B65",
+    "line": "#D3D2CB",
+    "prop": "#E2E0D8",
+    "prop-shade": "#A3A49C",
+    "key": "#35483C",
+    "on-key": "#F4F2EC"
   },
-  "font": {
-    "family": "Noto Sans JP",
-    "file": "fonts/NotoSansJP-Variable.ttf"
+  "fonts": {
+    "latin": {
+      "family": "Inter Tight",
+      "files": {
+        "100 900": "fonts/InterTight-Variable.ttf"
+      }
+    },
+    "text": {
+      "family": "Noto Sans JP",
+      "files": {
+        "100 900": "fonts/NotoSansJP-Variable.ttf"
+      }
+    }
   },
   "caption": {
-    "font_size": 60,
+    "style": "cushion",
+    "font_size": 52,
     "max_lines": 2,
     "bottom": 0.07,
     "width": 0.8

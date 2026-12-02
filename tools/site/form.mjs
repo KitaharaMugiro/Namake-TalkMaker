@@ -3,7 +3,7 @@
 // downloaded. Nothing is sent anywhere.
 //
 // Bundled by tools/build-site.mjs. job-files.json (the job template and the
-// channel template) and the font are served next to this page.
+// channel template) and the fonts are served next to this page.
 
 import { buildJobZip, directionCandidates, normalizeRequest } from "../../src/core/index.mjs";
 
@@ -186,21 +186,21 @@ const base64 = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0
 
 async function loadTemplate() {
   if (templateCache) return templateCache;
-  const [files, font, license] = await Promise.all([
-    fetch("job-files.json").then((response) => {
-      if (!response.ok) throw new Error(`job-files.json を読めませんでした（${response.status}）`);
-      return response.json();
+  const files = await fetch("job-files.json").then((response) => {
+    if (!response.ok) throw new Error(`job-files.json を読めませんでした（${response.status}）`);
+    return response.json();
+  });
+  const fonts = await Promise.all(
+    files.fonts.map(async (name) => {
+      const response = await fetch(`fonts/${name}`);
+      if (!response.ok) throw new Error(`フォント ${name} を読めませんでした（${response.status}）`);
+      return [name, new Uint8Array(await response.arrayBuffer())];
     }),
-    fetch("fonts/NotoSansJP-Variable.ttf").then((response) => {
-      if (!response.ok) throw new Error(`フォントを読めませんでした（${response.status}）`);
-      return response.arrayBuffer();
-    }),
-    fetch("fonts/OFL.txt").then((response) => response.text()),
-  ]);
+  );
   templateCache = {
     template: new Map(Object.entries(files.template).map(([path, data]) => [path, base64(data)])),
     channel: new Map(Object.entries(files.channel).map(([path, data]) => [path, base64(data)])),
-    fonts: new Map([["NotoSansJP-Variable.ttf", new Uint8Array(font)], ["OFL.txt", license]]),
+    fonts: new Map(fonts),
   };
   return templateCache;
 }

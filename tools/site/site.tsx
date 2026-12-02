@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { AbsoluteFill } from "remotion";
 import { kitRegistry } from "./kit";
 import { colors, fontFamily, type Area } from "./kit/theme";
+import { fontFaces } from "./lib/fonts.mjs";
 import { MainVideo } from "./src/MainVideo";
 import { style, timeline, video } from "./src/data";
 import demos from "./site-demos.json";
@@ -18,7 +19,7 @@ const DemoFrame = ({ demo }: { demo: Demo }) => {
   const Component = kitRegistry[demo.component];
   const area: Area = { width: video.width, height: video.height, scale: video.height / 1080, safeBottom: video.height * 0.21, layout: demo.layout };
   return (
-    <AbsoluteFill style={{ background: demo.layout === "over" ? "#2B2722" : colors.paper, fontFamily }}>
+    <AbsoluteFill style={{ background: demo.layout === "over" ? "#3A3F3C" : colors.canvas, fontFamily }}>
       <Component props={demo.props} area={area} durationInFrames={demo.seconds * video.fps} />
     </AbsoluteFill>
   );
@@ -29,9 +30,9 @@ const playerStyle = { width: "100%", aspectRatio: `${video.width} / ${video.heig
 const App = () => {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const face = new FontFace(style.font.family, `url("${style.font.file}")`, { weight: "100 900" });
-    face.load().then(() => {
-      (document.fonts as unknown as { add(f: FontFace): void }).add(face);
+    const faces = (fontFaces(style) as { family: string; file: string; weight: string; style: string }[]).map((face) => new FontFace(face.family, `url("${face.file}")`, { weight: face.weight, style: face.style }));
+    Promise.all(faces.map((face) => face.load())).then((loaded) => {
+      for (const face of loaded) (document.fonts as unknown as { add(f: FontFace): void }).add(face);
       setReady(true);
     });
   }, []);
