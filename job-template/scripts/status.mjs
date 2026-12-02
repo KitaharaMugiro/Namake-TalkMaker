@@ -14,14 +14,15 @@ function main() {
   const final = readJson("reports/final.json", null);
   const review = readText("reports/review.md", "");
   const memo = readText("plan/talk-memo.md", "");
+  const remembered = readJson("work/recording.json", null);
   const recordings = fs.existsSync(rel("recording"))
     ? fs.readdirSync(rel("recording")).filter((name) => !name.startsWith(".") && name !== "README.md")
     : [];
 
   const steps = [
     { id: "memo", who: "エージェント", title: "トークメモを作る", done: memo.trim().length > 0 && !memo.includes("（まだ書かれていません）"), next: "plan/script.md から plan/talk-memo.md を作る" },
-    { id: "record", who: "本人", title: "収録する", done: recordings.length > 0 || source.ingested, next: "トークメモを見ながら録り、ファイルを recording/ に置く（README.md の「収録」）" },
-    { id: "ingest", who: "エージェント", title: "素材を取り込む", done: Boolean(source.ingested), next: "npm run ingest" },
+    { id: "record", who: "本人", title: "収録する", done: recordings.length > 0 || Boolean(remembered?.path) || source.ingested, next: "トークメモを見ながら録り、収録ファイルのパスをエージェントに渡す（README.md の「収録」）" },
+    { id: "ingest", who: "エージェント", title: "素材を取り込む", done: Boolean(source.ingested), next: "npm run ingest -- <本人から渡された収録ファイルのパス>" },
     { id: "transcribe", who: "エージェント", title: "文字起こし", done: exists("work/transcript.json"), next: "npm run transcribe" },
     { id: "edit", who: "エージェント", title: "編集計画（カット・字幕・図解）", done: (edit.keep?.length ?? 0) > 0, next: "npm run draft で下書きを作り、plan/edit.json を仕上げる" },
     { id: "preview", who: "エージェント", title: "プレビューで確かめる", done: exists("output/preview.mp4"), next: "npm run validate → npm run preview" },

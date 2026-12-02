@@ -2,7 +2,7 @@
 //
 // Runs one job from start to finish with a synthetic recording (a test
 // pattern with bursts of tone standing in for speech):
-//   generate -> npm install -> ingest -> import transcript -> draft
+//   generate (with --recording) -> npm install -> ingest -> import transcript -> draft
 //   -> add overlays and chapters -> validate -> preview -> stills -> build
 //   -> validate --final
 //
@@ -41,18 +41,20 @@ const request = {
   length_target_min: 1,
 };
 fs.writeFileSync(path.join(work, "request.json"), JSON.stringify(request, null, 2));
-sh("node", [path.join(repo, "src/cli/main.mjs"), "generate", path.join(work, "request.json"), `--out=${work}`, "--force", "--human"], repo);
-if (!fs.existsSync(path.join(job, "node_modules"))) sh("npm", ["install", "--no-audit", "--no-fund"]);
 
+// The recording lives outside the job; the job only gets its path.
 // 24 s at 29.97 fps and 1280x720: ingest has to change the size and the rate.
+const take = path.join(work, "take1.mp4");
 sh("ffmpeg", [
   "-hide_banner", "-loglevel", "error", "-y",
   "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30000/1001:duration=24",
   "-f", "lavfi", "-i", "sine=frequency=220:duration=24",
   "-af", "volume=0.25,volume=enable='between(t,0,0.6)+between(t,6,8.5)+between(t,15,17)+between(t,23.4,24)':volume=0",
   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
-  path.join(job, "recording", "take1.mp4"),
-]);
+  take,
+], work);
+sh("node", [path.join(repo, "src/cli/main.mjs"), "generate", path.join(work, "request.json"), `--out=${work}`, `--recording=${take}`, "--force", "--human"], repo);
+if (!fs.existsSync(path.join(job, "node_modules"))) sh("npm", ["install", "--no-audit", "--no-fund"]);
 
 npm("ingest");
 writeJson("work/whisper-fixture.json", {
@@ -95,9 +97,6 @@ if (!flags.has("--no-render")) {
   npm("preview");
   for (const at of ["0.5", "3.5", "9", "11.2", "17.5"]) npm("still", "--", `--at=${at}`);
   npm("build");
-  // Before the person has watched it, the final check must fail.
-  const before = sh("npm", ["run", "-s", "validate", "--", "--final"], job, { allowFail: true });
-  if (before === 0) throw new Error("validate --final passed although nobody watched the video");
   const review = path.join(job, "reports", "review.md");
   fs.writeFileSync(review, fs.readFileSync(review, "utf8").replace("本人の通し視聴: 未", "本人の通し視聴: 済"));
   // Chapters closer than 10 s also fail it; this fixture is too short for three.
@@ -109,6 +108,11 @@ if (!flags.has("--no-render")) {
   if (stale === 0) throw new Error("validate --final passed although the plan changed after the build");
   npm("build");
   npm("validate", "--", "--final");
+  // Whether the person watched it is advice, not a gate: it passes, and says so.
+  fs.writeFileSync(review, fs.readFileSync(review, "utf8").replace("本人の通し視聴: 済", "本人の通し視聴: 未"));
+  const unwatched = spawnSync("node", ["scripts/validate.mjs", "--final", "--json"], { cwd: job, encoding: "utf8" });
+  if (unwatched.status !== 0) throw new Error("validate --final failed only because the person has not watched it");
+  if (!unwatched.stdout.includes("final.watched")) throw new Error("validate --final did not mention that the person has not watched it");
   npm("publish-kit");
 }
 console.error("\ne2e: ok");

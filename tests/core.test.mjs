@@ -3,9 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { buildJobFiles } from "../src/core/job.mjs";
+import { spawnSync } from "node:child_process";
+import { buildJobFiles, buildJobZip, isSafeJobPath } from "../src/core/job.mjs";
+import { directionCandidates } from "../src/core/candidates.mjs";
 import { normalizeRequest } from "../src/core/request.mjs";
-import { generateJob, loadRequest, repoRoot } from "../src/host/generate.mjs";
+import { crc32, zipFiles } from "../src/core/zip.mjs";
+import { generateJob, loadRequest, readRequestFile, repoRoot, templateSources } from "../src/host/generate.mjs";
 
 test("a request needs only a title and a slug", () => {
   const result = normalizeRequest({ title: "続けるより、戻ってくる", slug: "ep001" });
@@ -48,14 +51,15 @@ test("the example request loads its script file", () => {
 test("generate writes a job, and --force keeps what was written in it", () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "namake-"));
   const requestPath = path.join(repoRoot, "examples/sample/request.json");
-  const first = generateJob({ requestPath, outDir: out });
+  const request = readRequestFile(requestPath);
+  const first = generateJob({ request, outDir: out });
   for (const file of ["AGENTS.md", "project.json", "brief.md", "plan/script.md", "plan/edit.json", "channel/CHANNEL.md", "public/fonts/NotoSansJP-Variable.ttf", ".gitignore", "scripts/render.mjs", "kit/Quadrant.tsx"]) {
     assert.ok(fs.existsSync(path.join(first.job_dir, file)), file);
   }
-  assert.throws(() => generateJob({ requestPath, outDir: out }), /すでにあります/);
+  assert.throws(() => generateJob({ request, outDir: out }), /すでにあります/);
   fs.writeFileSync(path.join(first.job_dir, "plan/edit.json"), '{"version":1,"keep":[{"start":0,"end":1}]}');
   fs.writeFileSync(path.join(first.job_dir, "AGENTS.md"), "old");
-  const second = generateJob({ requestPath, outDir: out, force: true });
+  const second = generateJob({ request, outDir: out, force: true });
   assert.ok(second.files_kept.includes("plan/edit.json"));
   assert.ok(fs.readFileSync(path.join(first.job_dir, "plan/edit.json"), "utf8").includes('"end":1'));
   assert.notEqual(fs.readFileSync(path.join(first.job_dir, "AGENTS.md"), "utf8"), "old");
@@ -69,4 +73,84 @@ test("every kit component is in the manifest and the registry", () => {
   assert.deepEqual(manifest, files);
   const index = fs.readFileSync(path.join(kit, "index.ts"), "utf8");
   for (const name of manifest) assert.ok(index.includes(`  ${name},`), name);
+});
+
+test("creative fields are free text, passed through as written", () => {
+  const free = {
+    design: "雑誌のように。でも\r\n手書きの温度も残す",
+    differentiation: "よくある「ポイント3つ」にしない",
+    prior_knowledge: "散歩を三日でやめた経験がある",
+    takeaway: "戻ってくればいい",
+    instructions: "最初の一言から",
+  };
+  const result = normalizeRequest({ title: "t", slug: "ep001", ...free });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.design, "雑誌のように。でも\n手書きの温度も残す");
+  const brief = buildJobFiles({ request: result.value, template: new Map(), channel: new Map(), fonts: new Map() }).get("brief.md");
+  for (const text of ["よくある「ポイント3つ」にしない", "散歩を三日でやめた経験がある", "戻ってくればいい", "最初の一言から", "手書きの温度も残す"]) {
+    assert.ok(brief.includes(text), text);
+  }
+});
+
+test("safety: sizes, control characters and the slug are checked; content is not", () => {
+  assert.equal(normalizeRequest({ title: "t", slug: "../etc" }).ok, false);
+  assert.equal(normalizeRequest({ title: "t", slug: "ep001", design: "x".repeat(100_001) }).ok, false);
+  assert.equal(normalizeRequest({ title: "t", slug: "ep001", instructions: "a\u0000b" }).ok, false);
+  assert.equal(normalizeRequest({ title: "t", slug: "ep001", video: { width: 99999 } }).ok, false);
+  assert.equal(normalizeRequest({ title: "t", slug: "ep001", design: "なんでも。どんな方向でも。" }).ok, true);
+  for (const bad of ["/abs", "a/../b", "a\\b", "C:/x", "a//b", "./a", ""]) assert.equal(isSafeJobPath(bad), false, bad);
+  assert.equal(isSafeJobPath("public/fonts/NotoSansJP-Variable.ttf"), true);
+  assert.throws(() => buildJobFiles({ request: normalizeRequest({ title: "t", slug: "ep001" }).value, template: new Map([["../x", "y"]]), channel: new Map(), fonts: new Map() }));
+});
+
+test("direction candidates are a seeded draft, never applied", () => {
+  const first = directionCandidates({ seed: 42, count: 3 });
+  assert.deepEqual(first, directionCandidates({ seed: 42, count: 3 }));
+  assert.equal(first.candidates.length, 3);
+  assert.equal(new Set(first.formatted).size, 3);
+  assert.throws(() => directionCandidates({ count: 0 }));
+  // Generating never needs a candidate.
+  assert.equal(normalizeRequest({ title: "t", slug: "ep001" }).ok, true);
+});
+
+test("the ZIP is deterministic and unzips to one job folder", () => {
+  assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  const request = loadRequest(path.join(repoRoot, "examples/sample/request.json"));
+  const sources = templateSources();
+  const first = buildJobZip({ request, ...sources });
+  const second = buildJobZip({ request, ...sources });
+  assert.deepEqual(first.bytes, second.bytes);
+  assert.equal(first.filename, "ep001-sanpo.zip");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "namake-zip-"));
+  fs.writeFileSync(path.join(dir, first.filename), first.bytes);
+  const unzip = spawnSync("unzip", ["-q", first.filename], { cwd: dir });
+  if (unzip.error) return; // no unzip on this machine
+  assert.equal(unzip.status, 0);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["ep001-sanpo", "ep001-sanpo.zip"]);
+  const files = buildJobFiles({ request, ...sources });
+  for (const [file, content] of files) {
+    const bytes = typeof content === "string" ? Buffer.from(content) : Buffer.from(content);
+    assert.ok(fs.readFileSync(path.join(dir, "ep001-sanpo", file)).equals(bytes), file);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("zipFiles keeps Japanese names", () => {
+  const bytes = zipFiles(new Map([["ジョブ/台本.md", "本文"]]));
+  assert.ok(Buffer.from(bytes).includes(Buffer.from("ジョブ/台本.md")));
+});
+
+test("generate --zip and --recording", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "namake-"));
+  const request = readRequestFile(path.join(repoRoot, "examples/sample/request.json"));
+  const zipped = generateJob({ request, outDir: out, zip: true });
+  assert.ok(fs.existsSync(zipped.archive));
+  assert.throws(() => generateJob({ request, outDir: out, zip: true }), /すでにあります/);
+  const take = path.join(out, "take.mov");
+  fs.writeFileSync(take, "");
+  const folder = generateJob({ request, outDir: out, recording: take });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder.job_dir, "work/recording.json"), "utf8")).path, take);
+  assert.ok(!fs.existsSync(path.join(folder.job_dir, "recording", "take.mov")), "the recording is not copied");
+  assert.throws(() => generateJob({ request, outDir: out, force: true, recording: path.join(out, "missing.mov") }), /収録ファイルがありません/);
+  fs.rmSync(out, { recursive: true, force: true });
 });

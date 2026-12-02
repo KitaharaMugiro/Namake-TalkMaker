@@ -1,14 +1,20 @@
 // node tools/build-site.mjs [--out=_site]
 //
-// Builds the preview page (GitHub Pages): the kit and the composition, played
-// in the browser with @remotion/player. A job is generated from the sample
-// request, and the page is bundled from inside it, so the page shows exactly
-// what a job renders.
+// Builds the GitHub Pages site:
+//   index.html  the input form. "ジョブのZIPを生成" builds the job ZIP in the
+//               browser with src/core (the same code as the CLI and MCP).
+//               job-files.json carries the job template and the channel
+//               template; the font is served from fonts/.
+//   kit.html    the preview of captions and diagrams, played with
+//               @remotion/player. A job is generated from the sample request
+//               and the page is bundled from inside it, so it shows exactly
+//               what a job renders.
 
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readTree } from "../src/host/generate.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outArg = process.argv.slice(2).find((arg) => arg.startsWith("--out="));
@@ -60,14 +66,25 @@ fs.copyFileSync(path.join(repo, "tools/site/site.tsx"), path.join(job, "site-ent
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "fonts"), { recursive: true });
-sh(path.join(job, "node_modules/.bin/esbuild"), [
+const esbuild = path.join(job, "node_modules/.bin/esbuild");
+sh(esbuild, [
   "site-entry.tsx", "--bundle", "--minify", "--format=iife",
   "--jsx=automatic", "--loader:.mjs=js", "--define:process.env.NODE_ENV=\"production\"", `--outfile=${path.join(out, "app.js")}`,
 ], job);
+sh(esbuild, [path.join(repo, "tools/site/form.mjs"), "--bundle", "--minify", "--format=iife", "--target=es2022", `--outfile=${path.join(out, "form.js")}`], repo);
+// The form always starts from the channel template; a person's own channel/
+// is picked in the browser and never published.
+const encode = (files) => Object.fromEntries([...files].map(([name, bytes]) => [name, Buffer.from(bytes).toString("base64")]));
+fs.writeFileSync(path.join(out, "job-files.json"), JSON.stringify({
+  template: encode(readTree(path.join(repo, "job-template"))),
+  channel: encode(readTree(path.join(repo, "channel-template"))),
+}));
 const style = JSON.parse(fs.readFileSync(path.join(job, "channel/style.json"), "utf8"));
 fs.copyFileSync(path.join(job, "public", style.font.file), path.join(out, style.font.file));
 fs.copyFileSync(path.join(repo, "job-assets/fonts/OFL.txt"), path.join(out, "fonts/OFL.txt"));
 const version = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8")).version;
-fs.writeFileSync(path.join(out, "index.html"), fs.readFileSync(path.join(repo, "tools/site/index.html"), "utf8").replace("__BUILD__", `v${version}`));
+for (const [from, to] of [["kit.html", "kit.html"], ["form.html", "index.html"]]) {
+  fs.writeFileSync(path.join(out, to), fs.readFileSync(path.join(repo, "tools/site", from), "utf8").replace("__BUILD__", `v${version}`));
+}
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 console.error(`\nsite: ${path.relative(repo, out)}/`);

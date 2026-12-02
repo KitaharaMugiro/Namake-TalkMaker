@@ -102,12 +102,14 @@ test("taste is advice, never a gate", () => {
   assert.ok(ids.includes("chapters"));
 });
 
-test("the final check needs a matching file, sane audio, and the person's own viewing", () => {
+test("the final check needs a matching file and sane audio; the person's viewing is advice", () => {
   const chapters = [{ at: 2, title: "一" }, { at: 20, title: "二" }, { at: 29.9, title: "三" }];
   const final = { fingerprint: "f", duration: 18, width: 1920, height: 1080, has_audio: true, loudness: { integrated: -14.1, true_peak: -2 } };
   const run = (extra, overrides = {}) => failed(check({ chapters: [], ...overrides }, { stage: "final", fingerprint: "f", final, review: "- 本人の通し視聴: 済", ...extra }));
   assert.deepEqual(run({}), []);
-  assert.deepEqual(run({ review: "- 本人の通し視聴: 未" }), ["final.watched"]);
+  assert.deepEqual(run({ review: "- 本人の通し視聴: 未" }), []);
+  const unwatched = check({ chapters: [] }, { stage: "final", fingerprint: "f", final, review: "- 本人の通し視聴: 未" });
+  assert.ok(unwatched.advisories.some((advice) => advice.id === "final.watched"));
   assert.deepEqual(run({ fingerprint: "changed" }), ["final.file"]);
   assert.deepEqual(run({ final: { ...final, loudness: { integrated: -30, true_peak: -12 } } }), ["final.audio"]);
   assert.deepEqual(run({ final: null }), ["final.file"]);

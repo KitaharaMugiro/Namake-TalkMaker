@@ -1,9 +1,13 @@
 // Gates and advice for a talk job.
 //
 // A GATE decides pass or fail. Something is a gate only when it can be judged
-// objectively AND the viewer (or the person on screen) is harmed if it is
-// wrong: unreadable captions, a diagram that never appears, music without a
-// licence record, a final file nobody watched.
+// objectively AND the viewer is harmed if it is wrong: unreadable captions, a
+// diagram that never appears, a final file that does not match the plan or is
+// too quiet to hear, music without a licence record (the video gets muted or
+// blocked for viewers).
+//
+// Whether the person on screen has watched the final file is a step of the
+// job (npm run status shows it) and a strong advisory, not a gate.
 //
 // Everything about taste — pacing, whether a cut feels right, whether the
 // talk is interesting — is ADVICE. Advice is printed and never fails a job.
@@ -273,7 +277,7 @@ function checkFinal({ final, fingerprint, timeline, video, review }) {
   }
   if (!review || !REVIEW_LINE.test(review)) {
     watched.push(
-      "reports/review.md に「本人の通し視聴: 済」の行がありません。顔と名前で出す動画です。本人が final.mp4 を最後まで見てから記録します（制作エージェントが代わりに書かない）。",
+      "本人がまだ final.mp4 を通しで見ていません（reports/review.md に「本人の通し視聴: 済」が無い）。顔と名前で出す動画なので、公開の前に本人に最後まで見てもらってください。この行は制作エージェントが代わりに書きません。",
     );
   }
   return { file, audio, watched };
@@ -407,7 +411,7 @@ export function runChecks(input) {
       const finalCheck = checkFinal({ final, fingerprint, timeline, video, review });
       gates.push(gate("final.file", "完成ファイルが編集計画と一致", finalCheck.file));
       gates.push(gate("final.audio", "完成ファイルの音", finalCheck.audio));
-      gates.push(gate("final.watched", "本人が通しで見た", finalCheck.watched));
+      for (const message of finalCheck.watched) advisories.push({ id: "final.watched", message });
     } else if (Array.isArray(edit.chapters) && edit.chapters.length > 0) {
       const problems = checkChapters(edit, timeline);
       if (problems.length > 0) {

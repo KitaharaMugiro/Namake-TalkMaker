@@ -1,4 +1,8 @@
-// npm run ingest -- [recording file]
+// npm run ingest -- <recording file>
+//
+// The recording is passed as a path and stays where it is (it is never copied
+// or changed). Without a path, the one file in recording/ is used, or the path
+// remembered in work/recording.json (namake generate --recording=...).
 //
 // Turns a recording into the files the rest of the job works on:
 //   public/source.mp4   the recording at the project size and a constant
@@ -28,12 +32,17 @@ function findRecording(positional) {
     if (!fs.existsSync(file)) throw new Error(`${positional[0]} がありません。`);
     return file;
   }
+  const remembered = readJson("work/recording.json", null);
   const dir = rel("recording");
   const candidates = fs.existsSync(dir)
     ? fs.readdirSync(dir).filter((name) => MEDIA_EXTENSIONS.includes(path.extname(name).toLowerCase()))
     : [];
+  if (candidates.length === 0 && remembered?.path) {
+    if (!fs.existsSync(remembered.path)) throw new Error(`work/recording.json の収録ファイルが見つかりません: ${remembered.path}。npm run ingest -- <パス> で指定し直してください。`);
+    return remembered.path;
+  }
   if (candidates.length === 0) {
-    throw new Error("recording/ に収録ファイルがありません。置いてからもう一度実行するか、npm run ingest -- <ファイル> で指定してください。");
+    throw new Error("収録ファイルのパスを指定してください: npm run ingest -- <収録ファイルのパス>（recording/ に置いた場合は指定不要）");
   }
   if (candidates.length > 1) {
     throw new Error(`recording/ に収録ファイルが複数あります（${candidates.join("、")}）。npm run ingest -- recording/<ファイル> で1つ選んでください。`);
@@ -62,7 +71,8 @@ async function main() {
   const project = readJson("project.json");
   const { width, height, fps } = project.video;
   const recording = findRecording(positional);
-  const relativeRecording = path.relative(root, recording).split(path.sep).join("/");
+  const inside = path.relative(root, recording);
+  const relativeRecording = inside.startsWith("..") || path.isAbsolute(inside) ? recording : inside.split(path.sep).join("/");
   console.error(`取り込み: ${relativeRecording}`);
 
   const probe = await ffprobe(recording);
