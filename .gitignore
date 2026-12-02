@@ -1,5 +1,6 @@
 node_modules/
 .e2e/
+_site/
 .DS_Store
 
 # Yours, not the harness: your channel, your requests, your episodes.

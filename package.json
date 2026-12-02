@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
     "example": "node src/cli/main.mjs generate examples/sample/request.json --out=jobs --human",
-    "e2e": "node tools/e2e.mjs"
+    "e2e": "node tools/e2e.mjs",
+    "site": "node tools/build-site.mjs"
   },
   "devDependencies": {
     "budoux": "0.10.5"

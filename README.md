@@ -7,6 +7,8 @@
 - **バージョン**: 0.1.0（最初の版）
 - 設計は [Shin-MotionMaker](https://github.com/kokuren333/Shin-MotionMaker)（Apache-2.0）の考え方を参考にしています。コードは流用していません。
 
+**見た目の見本**（字幕と図解をブラウザで再生）: https://kitaharamugiro.github.io/Namake-TalkMaker/
+
 ## 流れ
 
 ```
@@ -84,6 +86,7 @@ node src/cli/main.mjs version
 | `src/` | ジョブを作るコアと CLI（依存なし） |
 | `examples/` | 入力の書き方の例（架空の内容） |
 | `tests/` / `tools/e2e.mjs` | テスト / 合成した素材での通し確認 |
+| `tools/build-site.mjs` / `tools/site/` | 見た目の見本ページ。`main` への push で GitHub Pages に公開される（`.github/workflows/pages.yml`） |
 
 ## 自分の内容はリポジトリに入れない
 
