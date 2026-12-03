@@ -1,6 +1,6 @@
 {
   "name": "talk-job",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "ingest": "node scripts/ingest.mjs",
     "transcribe": "node scripts/transcribe.mjs",
     "draft": "node scripts/draft-edit.mjs",
+    "cuts": "node scripts/cuts.mjs",
     "validate": "node scripts/validate.mjs",
     "studio": "node scripts/render.mjs studio",
     "preview": "node scripts/render.mjs preview",

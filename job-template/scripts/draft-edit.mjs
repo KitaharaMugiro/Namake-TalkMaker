@@ -1,41 +1,23 @@
-// npm run draft [-- --gap=1.0 --pad=0.15 --force]
+// npm run draft [-- --gap=1.2 --rest=0.6 --force]
 //
-// Writes a first plan/edit.json from the transcript and the silences:
-//   keep      everything except silences longer than --gap seconds
+// Writes a first plan/edit.json from the transcript and the sound levels:
+//   keep      the recording with pauses longer than --gap seconds SHORTENED
+//             to about --rest seconds (the end of the word, a beat, and the
+//             breath before the next word stay; see lib/levels.mjs)
 //   captions  the transcript, split into pieces that fit the screen
 //
-// This is the floor, not the edit. It removes dead air and gets captions on
+// This is the floor, not the edit. It tightens dead air and gets captions on
 // screen so a preview exists within minutes of recording. Choosing which take
 // to keep, fixing misheard words, and placing diagrams are the editor's work.
 
 import fs from "node:fs";
 import { loadDefaultJapaneseParser } from "budoux";
 import { captionMaxUnits, visualUnits } from "../lib/captions.mjs";
+import { keepFromLevels } from "../lib/levels.mjs";
 import { fail, parseArgs, prepare, readJson, rel, writeJson } from "./lib.mjs";
 
 const round = (value) => Math.round(value * 100) / 100;
 const parser = loadDefaultJapaneseParser();
-
-/** Ranges to keep: the recording minus its long silences. */
-export function keepFromSilences(silences, duration, { gap = 1.0, pad = 0.15, minKeep = 0.3 } = {}) {
-  const cuts = [];
-  for (const silence of silences) {
-    const leading = silence.start <= 0.05;
-    const trailing = silence.end >= duration - 0.05;
-    if (!leading && !trailing && silence.end - silence.start < gap) continue;
-    const from = leading ? 0 : silence.start + pad;
-    const to = trailing ? duration : silence.end - pad;
-    if (to - from > 0.05) cuts.push({ from, to });
-  }
-  const keep = [];
-  let cursor = 0;
-  for (const cut of cuts.sort((a, b) => a.from - b.from)) {
-    if (cut.from - cursor >= minKeep) keep.push({ start: round(cursor), end: round(cut.from) });
-    cursor = Math.max(cursor, cut.to);
-  }
-  if (duration - cursor >= minKeep) keep.push({ start: round(cursor), end: round(duration) });
-  return keep;
-}
 
 /** A time for every character boundary of a segment's text. */
 function characterTimes(segment) {
@@ -130,7 +112,8 @@ function main() {
   if (!source.ingested) throw new Error("収録素材がまだ取り込まれていません。先に npm run ingest を実行してください。");
   const transcript = readJson("work/transcript.json", null);
   if (!transcript) throw new Error("work/transcript.json がありません。先に npm run transcribe を実行してください。");
-  const silences = readJson("work/silences.json", []);
+  const levels = readJson("work/levels.json", null);
+  if (!levels) throw new Error("work/levels.json がありません。npm run ingest をやり直してください（古い版で取り込んだジョブは、音と映像の時刻がそろっていないことがあります）。");
 
   const existing = readJson("plan/edit.json", {});
   const hasWork = (existing.keep?.length ?? 0) > 0 || (existing.captions?.length ?? 0) > 0;
@@ -144,9 +127,10 @@ function main() {
     console.error(`元の編集計画を plan/edit.backup-${n}.json に残しました。`);
   }
 
-  const gap = Number(flags.gap ?? 1.0);
-  const pad = Number(flags.pad ?? 0.15);
-  const keep = keepFromSilences(silences, source.duration, { gap, pad });
+  const gap = Number(flags.gap ?? 1.2);
+  const rest = Number(flags.rest ?? 0.6);
+  if (!(gap > 0) || !(rest > 0)) throw new Error("--gap と --rest は正の秒数で指定してください。");
+  const keep = keepFromLevels(levels, source.duration, { gap, rest, restMax: Math.max(rest, 1.0) });
   const captions = captionsFromTranscript(transcript, captionMaxUnits(project.video, style));
   const edit = {
     version: 1,

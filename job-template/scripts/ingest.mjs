@@ -8,13 +8,21 @@
 //   public/source.mp4   the recording at the project size and a constant
 //                       frame rate (H.264 + AAC), so cuts land on exact frames
 //   work/audio.wav      16 kHz mono, for transcription
-//   work/silences.json  quiet stretches, as candidates for cuts
+//   work/levels.json    loudness every 10 ms (what every cut decision reads)
+//   work/silences.json  the pauses, derived from the levels
 //   work/source.json    what was measured
+//
+// Audio and video are put on ONE clock here (see scripts/audio.mjs): the
+// audio track of a recording often starts later than its video, and times
+// measured on an unaligned track make every cut land inside a word. The
+// result is checked against the recording before anything else is written.
 //
 // The recording itself is never changed.
 
 import fs from "node:fs";
 import path from "node:path";
+import { matchLevels, pausesFromRegions, profileLevels, soundRegions } from "../lib/levels.mjs";
+import { ALIGN_FILTER, measureLevels } from "./audio.mjs";
 import {
   MEDIA_EXTENSIONS, fail, ffprobe, measureLoudness, parseArgs, prepare, readJson, rel, root, run, writeJson,
 } from "./lib.mjs";
@@ -50,21 +58,6 @@ function findRecording(positional) {
   return path.join(dir, candidates[0]);
 }
 
-function parseSilences(stderr) {
-  const silences = [];
-  let start = null;
-  for (const line of stderr.split("\n")) {
-    const begin = line.match(/silence_start: (-?[\d.]+)/);
-    const finish = line.match(/silence_end: ([\d.]+)/);
-    if (begin) start = Math.max(0, Number(begin[1]));
-    if (finish && start !== null) {
-      silences.push({ start: Math.round(start * 1000) / 1000, end: Math.round(Number(finish[1]) * 1000) / 1000 });
-      start = null;
-    }
-  }
-  return silences;
-}
-
 async function main() {
   const { flags, positional } = parseArgs();
   prepare();
@@ -94,7 +87,7 @@ async function main() {
 
   const cleanupName = typeof flags.cleanup === "string" ? flags.cleanup : (project.audio?.cleanup ?? "light");
   if (!(cleanupName in CLEANUP)) throw new Error(`--cleanup は ${Object.keys(CLEANUP).join("・")} のどれかです。`);
-  const audioFilters = [CLEANUP[cleanupName], "aresample=48000"].filter(Boolean).join(",");
+  const audioFilters = [ALIGN_FILTER, CLEANUP[cleanupName], "aresample=48000"].filter(Boolean).join(",");
 
   const target = rel("public", "source.mp4");
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -109,20 +102,43 @@ async function main() {
     "-movflags", "+faststart", target,
   ]);
 
-  console.error("文字起こし用の音声と無音区間を出しています…");
-  const noise = typeof flags.noise === "string" ? flags.noise : "-35dB";
-  const { stderr } = await run("ffmpeg", [
-    "-hide_banner", "-nostats", "-y", "-i", target, "-vn",
-    "-af", `silencedetect=noise=${noise}:d=0.5`,
-    "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", rel("work", "audio.wav"),
+  console.error("文字起こし用の音声を出し、音の大きさを測っています…");
+  await run("ffmpeg", [
+    "-hide_banner", "-loglevel", "error", "-y", "-i", target, "-vn",
+    "-af", ALIGN_FILTER, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", rel("work", "audio.wav"),
   ]);
-  const silences = parseSilences(stderr);
+  const levels = await measureLevels(target);
+  const profile = profileLevels(levels);
+  const silences = pausesFromRegions(soundRegions(levels, profile), levels.db.length * levels.hop)
+    .filter((pause) => pause.end - pause.start >= 0.5);
+
+  // Proof that the ingested audio sits where the recording's audio sits
+  // against the picture. A recording that fails here would be cut mid-word.
+  const reference = await measureLevels(recording);
+  const match = matchLevels(reference, levels, { maxOffset: 1.0 });
+  const audioStart = Number(audio.start_time ?? 0) - Number(video.start_time ?? 0);
+  const sync = {
+    recording_audio_start: Math.round(audioStart * 1000) / 1000,
+    offset: match.offset,
+    worst_offset: match.worst_offset,
+    correlation: match.correlation,
+  };
+  if (Math.abs(match.offset) > 0.04 || Math.abs(match.worst_offset) > 0.06) {
+    throw new Error(`取り込んだ音が、収録の音と時刻でずれています（全体 ${match.offset}秒、最大 ${match.worst_offset}秒・${match.worst_at}秒付近）。このまま編集すると言葉の途中で切れます。収録ファイルが壊れていないか（分割・結合して受け渡していないか）確かめてください。`);
+  }
+  writeJson("work/levels.json", levels);
   writeJson("work/silences.json", silences);
 
   const normalized = await ffprobe(target);
   const stream = normalized.streams.find((entry) => entry.codec_type === "video");
   const duration = Math.round(Number(normalized.format.duration) * 1000) / 1000;
   const loudness = await measureLoudness(target);
+  if (profile.gated) {
+    advisories.push(`間の部分が完全な無音になっている素材です（マイクの「声を分離」やノイズゲート。全体の${Math.round(profile.dead_fraction * 100)}%）。言葉の間が真っ暗に聞こえるので、仕上げでごく小さな環境音を敷きます（project.json の audio.room_tone を "off" にすると敷きません）。`);
+  }
+  if (Math.abs(audioStart) > 0.05) {
+    advisories.push(`収録の音声は映像より${audioStart.toFixed(2)}秒${audioStart > 0 ? "遅れて" : "早く"}始まっています。取り込みでそろえました（そろえないと、すべてのカットが言葉に食い込みます）。`);
+  }
   if (loudness.integrated !== null && loudness.integrated < -35) {
     advisories.push(`声がかなり小さく録れています（${loudness.integrated} LUFS）。仕上げで持ち上げますが、ノイズも一緒に上がります。マイクを口に近づけると改善します。`);
   }
@@ -146,6 +162,8 @@ async function main() {
     },
     audio_cleanup: cleanupName,
     loudness,
+    sync,
+    sound: profile,
     silence_count: silences.length,
     advisories,
   };

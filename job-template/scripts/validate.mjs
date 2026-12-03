@@ -21,6 +21,7 @@ function main() {
     source: readJson("work/source.json", { ingested: false }),
     transcript: readJson("work/transcript.json", null),
     silences: readJson("work/silences.json", null),
+    levels: readJson("work/levels.json", null),
     script: readText("plan/script.md"),
     review: readText("reports/review.md"),
     final: stage === "final" ? readJson("reports/final.json", null) : null,

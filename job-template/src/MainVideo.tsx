@@ -5,7 +5,7 @@ import { episodeRegistry } from "../overlays";
 import { Captions } from "./Captions";
 import { ChapterTag } from "./ChapterTag";
 import { Speaker } from "./Speaker";
-import { edit, overlays, type ResolvedOverlay } from "./data";
+import { edit, overlays, source, timeline, type ResolvedOverlay } from "./data";
 import { panelRect, progress } from "./layout";
 
 const registry = { ...kitRegistry, ...episodeRegistry };
@@ -65,6 +65,7 @@ export const MainVideo = () => (
     {onTop.map(overlaySequence)}
     <Captions />
     <ChapterTag />
+    {!timeline.virtual && source.file ? <Audio src={staticFile("cut-audio.wav")} /> : null}
     {edit.bgm?.file ? <Audio src={staticFile(edit.bgm.file)} volume={edit.bgm.volume ?? 0.08} loop /> : null}
   </AbsoluteFill>
 );

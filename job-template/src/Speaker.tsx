@@ -51,6 +51,9 @@ export const Speaker = () => {
               <OffthreadVideo
                 src={staticFile(source.file as string)}
                 trimBefore={segment.srcStartFrame}
+                // The sound comes from public/cut-audio.wav (MainVideo), joined
+                // sample-accurately with a crossfade at every cut.
+                muted
                 style={{
                   width: "100%",
                   height: "100%",

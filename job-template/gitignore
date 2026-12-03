@@ -6,3 +6,4 @@ recording/*
 public/source.mp4
 .DS_Store
 public/fonts/*.ttf
+public/cut-audio.wav
