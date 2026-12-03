@@ -4,7 +4,8 @@
 // objectively AND the viewer is harmed if it is wrong: unreadable captions, a
 // diagram that never appears, a final file that does not match the plan or is
 // too quiet to hear, music without a licence record (the video gets muted or
-// blocked for viewers).
+// blocked for viewers), a cut that lands inside a word, sound that is out of
+// step with the picture.
 //
 // Whether the person on screen has watched the final file is a step of the
 // job (npm run status shows it) and a strong advisory, not a gate.
@@ -25,6 +26,7 @@ import {
   toOutFrame,
 } from "./timeline.mjs";
 import { captionMaxUnits, plainText, visualUnits, wrapCaption } from "./captions.mjs";
+import { inspectCuts, profileLevels } from "./levels.mjs";
 
 export const LIMITS = {
   captionMinSeconds: 0.4,
@@ -38,6 +40,10 @@ export const LIMITS = {
   truePeakMax: -0.5,
   durationToleranceSeconds: 0.2,
   quietStretchSeconds: 1.2,
+  cutRestMinSeconds: 0.3,
+  syncOffsetSeconds: 0.04,
+  syncDriftSeconds: 0.06,
+  syncCorrelation: 0.8,
   stillStretchSeconds: 45,
 };
 
@@ -109,6 +115,32 @@ function checkKeep(edit, source) {
     }
   });
   return problems;
+}
+
+/**
+ * Cuts against the sound. A cut edge inside sound chops a word (or a breath
+ * in half); that is heard by every viewer, so it is a gate. A range may opt
+ * out with "allow_cut_in_sound": true when the cut is deliberate (taking out
+ * a retake where the speaker did not pause) and has been listened to.
+ */
+function checkCuts(timeline, levels, source) {
+  const problems = [];
+  const tight = [];
+  if (timeline.virtual) return { problems, tight };
+  if (!levels || !Array.isArray(levels.db) || !source?.sync) {
+    problems.push("音の大きさの記録（work/levels.json）か、音と映像の時刻合わせの記録がありません。古い版で取り込んだジョブです。npm run ingest をやり直してください（そろっていないと、カットが言葉の途中に入ります）。");
+    return { problems, tight };
+  }
+  const profile = profileLevels(levels);
+  for (const joint of inspectCuts(timeline, levels, profile)) {
+    if (joint.in_sound && !joint.allowed) {
+      const where = joint.in_sound === "both" ? `${at(joint.end)} の終わりと ${at(joint.start)} の始まり` : joint.in_sound === "end" ? `${at(joint.end)} の終わり` : `${at(joint.start)} の始まり`;
+      problems.push(`${where}が、音の鳴っている最中です（完成動画の${formatTimestamp(joint.out)}）。言葉や息の途中で切れます。区間の端を無音のところへ動かしてください（npm run cuts で前後の音が分かります）。`);
+    } else if (!joint.in_sound && joint.rest < LIMITS.cutRestMinSeconds) {
+      tight.push(`${formatTimestamp(joint.out)}（間が${joint.rest.toFixed(2)}秒）`);
+    }
+  }
+  return { problems, tight };
 }
 
 function checkCaptions(edit, timeline, video, style) {
@@ -246,6 +278,7 @@ function checkChapters(edit, timeline) {
 function checkFinal({ final, fingerprint, timeline, video, review }) {
   const file = [];
   const audio = [];
+  const sync = [];
   const watched = [];
   if (!final) {
     file.push("output/final.mp4 の記録（reports/final.json）がありません。npm run build を実行してください。");
@@ -275,15 +308,31 @@ function checkFinal({ final, fingerprint, timeline, video, review }) {
       }
     }
   }
+  if (final) {
+    const match = final.audio_match;
+    if (!match || !isNumber(match.offset)) {
+      sync.push("完成ファイルの音を編集計画の音と照合した記録がありません。npm run build をやり直してください。");
+    } else {
+      if (Math.abs(match.offset) > LIMITS.syncOffsetSeconds) {
+        sync.push(`完成ファイルの音が、編集計画より${Math.abs(match.offset).toFixed(2)}秒${match.offset > 0 ? "遅れて" : "早く"}鳴っています。口と声がずれ、カットが言葉に食い込みます。`);
+      }
+      if (isNumber(match.worst_offset) && Math.abs(match.worst_offset) > LIMITS.syncDriftSeconds) {
+        sync.push(`完成ファイルの音が途中でずれています（${formatTimestamp(match.worst_at ?? 0)} 付近で${Math.abs(match.worst_offset).toFixed(2)}秒）。`);
+      }
+      if (isNumber(match.correlation) && match.correlation < LIMITS.syncCorrelation) {
+        sync.push(`完成ファイルの音が、編集計画の音と一致しません（一致度 ${match.correlation}）。別の音が入っているか、区間が入れ替わっています。`);
+      }
+    }
+  }
   if (!review || !REVIEW_LINE.test(review)) {
     watched.push(
       "本人がまだ final.mp4 を通しで見ていません（reports/review.md に「本人の通し視聴: 済」が無い）。顔と名前で出す動画なので、公開の前に本人に最後まで見てもらってください。この行は制作エージェントが代わりに書きません。",
     );
   }
-  return { file, audio, watched };
+  return { file, audio, sync, watched };
 }
 
-function collectAdvice({ edit, timeline, source, transcript, silences, script, project, captionCheck }) {
+function collectAdvice({ edit, timeline, source, transcript, silences, levels, cutCheck, script, project, captionCheck }) {
   const advice = [];
   const push = (id, message) => advice.push({ id, message });
   const fps = timeline.fps;
@@ -318,7 +367,13 @@ function collectAdvice({ edit, timeline, source, transcript, silences, script, p
     }
   }
 
-  const words = (transcript?.segments ?? []).flatMap((segment) => segment.words ?? []);
+  if (cutCheck.tight.length > 0) {
+    push("keep.tight", `カットのあとの間がほとんど残っていない継ぎ目があります（${cutCheck.tight.length}か所）: ${cutCheck.tight.slice(0, 6).join("、")}。息つぎまで詰めると、畳みかけるように聞こえます。言い直しを切った所ならそのままで構いません。`);
+  }
+
+  // Word times from a transcript are approximate; with the levels at hand the
+  // cut gate above is the reliable check, so this only runs without them.
+  const words = levels ? [] : (transcript?.segments ?? []).flatMap((segment) => segment.words ?? []);
   if (!timeline.virtual && words.length > 0) {
     const inside = [];
     const edges = timeline.segments.flatMap((segment) => [segment.srcStart, segment.srcEnd]);
@@ -381,7 +436,7 @@ function collectAdvice({ edit, timeline, source, transcript, silences, script, p
  * @param input.stage "plan" (default) or "final"
  */
 export function runChecks(input) {
-  const { project, style, source, transcript, silences, script, review, final, fingerprint } = input;
+  const { project, style, source, transcript, silences, levels, script, review, final, fingerprint } = input;
   const edit = input.edit ?? {};
   const stage = input.stage === "final" ? "final" : "plan";
   const components = input.components ?? [];
@@ -397,12 +452,14 @@ export function runChecks(input) {
     timeline = buildTimeline(edit, source, video.fps);
     const captionCheck = checkCaptions(edit, timeline, video, style);
     gates.push(gate("keep.ranges", "残す区間", checkKeep(edit, source)));
+    const cutCheck = checkCuts(timeline, levels, source);
+    if (!timeline.virtual) gates.push(gate("keep.cuts", "カットが言葉を切っていない", cutCheck.problems));
     gates.push(gate("captions.overlap", "字幕の重なり", captionCheck.overlap));
     gates.push(gate("captions.lines", "字幕が画面に収まる", captionCheck.lines));
     gates.push(gate("captions.speed", "字幕が読める速さ", captionCheck.speed));
     gates.push(gate("overlays", "図解・テロップが映る", checkOverlays(edit, timeline, components)));
     gates.push(gate("bgm.license", "BGMの利用条件の記録", checkBgm(edit, exists)));
-    advisories = collectAdvice({ edit, timeline, source, transcript, silences, script, project, captionCheck });
+    advisories = collectAdvice({ edit, timeline, source, transcript, silences, levels, cutCheck, script, project, captionCheck });
 
     if (stage === "final") {
       const problems = source?.ingested ? [] : ["収録素材が取り込まれていません（npm run ingest）。"];
@@ -411,6 +468,7 @@ export function runChecks(input) {
       const finalCheck = checkFinal({ final, fingerprint, timeline, video, review });
       gates.push(gate("final.file", "完成ファイルが編集計画と一致", finalCheck.file));
       gates.push(gate("final.audio", "完成ファイルの音", finalCheck.audio));
+      gates.push(gate("final.sync", "完成ファイルの音が編集計画と時刻で一致", finalCheck.sync));
       for (const message of finalCheck.watched) advisories.push({ id: "final.watched", message });
     } else if (Array.isArray(edit.chapters) && edit.chapters.length > 0) {
       const problems = checkChapters(edit, timeline);

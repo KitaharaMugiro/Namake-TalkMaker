@@ -44,19 +44,37 @@ fs.writeFileSync(path.join(work, "request.json"), JSON.stringify(request, null, 
 
 // The recording lives outside the job; the job only gets its path.
 // 24 s at 29.97 fps and 1280x720: ingest has to change the size and the rate.
+// The audio track starts 0.25 s after the video, as phone and webcam
+// recordings often do: ingest has to put both on one clock, or every cut
+// lands a quarter of a second early.
 const take = path.join(work, "take1.mp4");
+const tone = path.join(work, "tone.m4a");
+sh("ffmpeg", [
+  "-hide_banner", "-loglevel", "error", "-y",
+  "-f", "lavfi", "-i", "sine=frequency=220:duration=23.75",
+  "-af", "volume=0.25,volume=enable='between(t,0,0.6)+between(t,6,8.5)+between(t,15,17)+between(t,23.4,24)':volume=0",
+  "-c:a", "aac", tone,
+], work);
 sh("ffmpeg", [
   "-hide_banner", "-loglevel", "error", "-y",
   "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30000/1001:duration=24",
-  "-f", "lavfi", "-i", "sine=frequency=220:duration=24",
-  "-af", "volume=0.25,volume=enable='between(t,0,0.6)+between(t,6,8.5)+between(t,15,17)+between(t,23.4,24)':volume=0",
-  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+  "-itsoffset", "0.25", "-i", tone,
+  "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "copy",
   take,
 ], work);
 sh("node", [path.join(repo, "src/cli/main.mjs"), "generate", path.join(work, "request.json"), `--out=${work}`, `--recording=${take}`, "--force", "--human"], repo);
 if (!fs.existsSync(path.join(job, "node_modules"))) sh("npm", ["install", "--no-audit", "--no-fund"]);
 
 npm("ingest");
+{
+  const ingested = readJson("work/source.json");
+  if (Math.abs(ingested.sync.recording_audio_start - 0.25) > 0.03) throw new Error(`ingest did not see the late audio track (${ingested.sync.recording_audio_start})`);
+  if (Math.abs(ingested.sync.offset) > 0.02) throw new Error(`ingested audio is off the recording's clock by ${ingested.sync.offset}s`);
+  // The tone comes back on at 8.5 s of the audio track = 8.75 s of the video.
+  const { hop, db } = readJson("work/levels.json");
+  const onset = db.findIndex((value, index) => index * hop > 7 && value > -40) * hop;
+  if (Math.abs(onset - 8.75) > 0.03) throw new Error(`levels are not on the video clock: the tone returns at ${onset}s, expected 8.75s`);
+}
 writeJson("work/whisper-fixture.json", {
   segments: [
     { start: 0.7, end: 5.9, text: "散歩は続けようと思わないほうが、結果として長く続きます。三か月やってみて分かったことを、今日は順番に話します。" },
@@ -91,6 +109,7 @@ edit.chapters = [
 writeJson("plan/edit.json", edit);
 
 npm("validate");
+npm("cuts");
 npm("status");
 npm("typecheck");
 if (!flags.has("--no-render")) {
@@ -108,6 +127,11 @@ if (!flags.has("--no-render")) {
   if (stale === 0) throw new Error("validate --final passed although the plan changed after the build");
   npm("build");
   npm("validate", "--", "--final");
+  {
+    // The finished sound is the plan's sound, at the plan's time.
+    const match = readJson("reports/final.json").audio_match;
+    if (Math.abs(match.offset) > 0.02 || match.correlation < 0.9) throw new Error(`final audio does not match the plan: ${JSON.stringify(match)}`);
+  }
   // Whether the person watched it is advice, not a gate: it passes, and says so.
   fs.writeFileSync(review, fs.readFileSync(review, "utf8").replace("本人の通し視聴: 済", "本人の通し視聴: 未"));
   const unwatched = spawnSync("node", ["scripts/validate.mjs", "--final", "--json"], { cwd: job, encoding: "utf8" });

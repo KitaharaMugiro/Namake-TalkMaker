@@ -137,8 +137,9 @@ export function normalizeRequest(raw) {
   if (!Number.isInteger(video.fps) || video.fps < 1 || video.fps > LIMITS.fps) errors.push(`video.fps は 1〜${LIMITS.fps} の整数にしてください。`);
 
   const audio = { ...DEFAULTS.audio, ...(isObject(raw.audio) ? raw.audio : {}) };
-  if (raw.audio !== undefined && !isObject(raw.audio)) errors.push("audio は { cleanup } にしてください。");
-  for (const key of Object.keys(audio)) if (key !== "cleanup") errors.push(`audio.${key} は使えません（cleanup だけです）。`);
+  if (raw.audio !== undefined && !isObject(raw.audio)) errors.push("audio は { cleanup, room_tone } にしてください。");
+  for (const key of Object.keys(audio)) if (key !== "cleanup" && key !== "room_tone") errors.push(`audio.${key} は使えません（cleanup と room_tone だけです）。`);
+  if (audio.room_tone !== undefined && !["auto", "on", "off"].includes(audio.room_tone)) errors.push("audio.room_tone は auto・on・off のどれかにしてください。");
   if (!CLEANUP.includes(audio.cleanup)) errors.push(`audio.cleanup は ${CLEANUP.join("・")} のどれかにしてください。`);
 
   const transcribeRaw = isObject(raw.transcribe) ? raw.transcribe : {};

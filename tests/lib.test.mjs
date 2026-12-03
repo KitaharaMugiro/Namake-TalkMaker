@@ -5,10 +5,20 @@ import { runChecks } from "../job-template/lib/checks.mjs";
 import {
   buildTimeline, formatTimestamp, mapRange, resolveCaptions, resolveChapters, resolveOverlays, toOutFrame,
 } from "../job-template/lib/timeline.mjs";
-import { captionsFromTranscript, keepFromSilences, splitForCaptions } from "../job-template/scripts/draft-edit.mjs";
+import {
+  inspectCuts, keepFromLevels, levelsFromSamples, matchLevels, profileLevels, restFor, soundRegions,
+} from "../job-template/lib/levels.mjs";
+import { joinAudio } from "../job-template/scripts/audio.mjs";
+import { captionsFromTranscript, splitForCaptions } from "../job-template/scripts/draft-edit.mjs";
 import { normalizeTranscript, parseSubtitles } from "../job-template/scripts/transcribe.mjs";
 
-const source = { ingested: true, duration: 60 };
+const source = { ingested: true, duration: 60, sync: { offset: 0, worst_offset: 0, correlation: 1 } };
+// Loudness every 10 ms: speech (-25 dB) inside the given ranges, room (-60 dB) elsewhere.
+const levelsWith = (ranges, seconds = 60) => ({
+  hop: 0.01,
+  db: Array.from({ length: seconds * 100 }, (_, i) => (ranges.some(([from, to]) => i / 100 >= from && i / 100 < to) ? -25 : -60)),
+});
+const levels = levelsWith([[2.3, 9.6], [20.3, 29.6]]);
 const project = { video: { width: 1920, height: 1080, fps: 30 }, length_target_min: 1 };
 const style = { caption: { font_size: 60, max_lines: 2, width: 0.8 } };
 const edit = () => ({
@@ -22,7 +32,7 @@ const edit = () => ({
   chapters: [{ at: 2, title: "はじめ" }, { at: 20, title: "次" }],
 });
 const check = (overrides = {}, extra = {}) =>
-  runChecks({ project, style, source, edit: { ...edit(), ...overrides }, components: ["Quadrant", "BigTelop"], exists: () => true, ...extra });
+  runChecks({ project, style, source, levels, edit: { ...edit(), ...overrides }, components: ["Quadrant", "BigTelop"], exists: () => true, ...extra });
 const failed = (report) => report.gates.filter((gate) => !gate.ok).map((gate) => gate.id);
 
 test("source times map to output frames through the cuts", () => {
@@ -104,7 +114,7 @@ test("taste is advice, never a gate", () => {
 
 test("the final check needs a matching file and sane audio; the person's viewing is advice", () => {
   const chapters = [{ at: 2, title: "一" }, { at: 20, title: "二" }, { at: 29.9, title: "三" }];
-  const final = { fingerprint: "f", duration: 18, width: 1920, height: 1080, has_audio: true, loudness: { integrated: -14.1, true_peak: -2 } };
+  const final = { fingerprint: "f", duration: 18, width: 1920, height: 1080, has_audio: true, loudness: { integrated: -14.1, true_peak: -2 }, audio_match: { offset: 0, worst_offset: 0.01, correlation: 0.97 } };
   const run = (extra, overrides = {}) => failed(check({ chapters: [], ...overrides }, { stage: "final", fingerprint: "f", final, review: "- 本人の通し視聴: 済", ...extra }));
   assert.deepEqual(run({}), []);
   assert.deepEqual(run({ review: "- 本人の通し視聴: 未" }), []);
@@ -113,12 +123,84 @@ test("the final check needs a matching file and sane audio; the person's viewing
   assert.deepEqual(run({ fingerprint: "changed" }), ["final.file"]);
   assert.deepEqual(run({ final: { ...final, loudness: { integrated: -30, true_peak: -12 } } }), ["final.audio"]);
   assert.deepEqual(run({ final: null }), ["final.file"]);
+  // Sound that is late, drifts, or is not the plan's sound fails: this is what chops words.
+  assert.deepEqual(run({ final: { ...final, audio_match: { offset: 0.19, worst_offset: 0.19, correlation: 0.97 } } }), ["final.sync"]);
+  assert.deepEqual(run({ final: { ...final, audio_match: { offset: 0, worst_offset: 0.4, worst_at: 200, correlation: 0.9 } } }), ["final.sync"]);
+  assert.deepEqual(run({ final: { ...final, audio_match: { offset: 0, worst_offset: 0, correlation: 0.3 } } }), ["final.sync"]);
+  assert.deepEqual(run({ final: { ...final, audio_match: undefined } }), ["final.sync"]);
   assert.deepEqual(run({}, { chapters }), ["chapters"]);
 });
 
-test("draft: long silences are removed, short ones stay", () => {
-  const keep = keepFromSilences([{ start: 0, end: 0.6 }, { start: 5, end: 5.4 }, { start: 10, end: 13 }, { start: 23, end: 24 }], 24);
-  assert.deepEqual(keep, [{ start: 0.45, end: 10.15 }, { start: 12.85, end: 23.15 }]);
+test("draft: long pauses are shortened, not deleted; the word's end and the breath stay", () => {
+  // Sound at 1-5, 5.6-10, 13-20 of 24 s: pauses of 0.6 s (stays) and 3 s (shortened).
+  const recorded = levelsWith([[1, 5], [5.6, 10], [13, 20]], 24);
+  const keep = keepFromLevels(recorded, 24);
+  assert.equal(keep.length, 2);
+  assert.ok(keep[0].start >= 0.6 && keep[0].start <= 0.75, "a short run-up before the first word");
+  assert.ok(keep[0].end - 10 >= 0.3, "the end of the word keeps its tail");
+  assert.ok(13 - keep[1].start >= 0.25, "the breath before the next word stays");
+  const rest = keep[0].end - 10 + (13 - keep[1].start);
+  assert.ok(rest >= 0.6 && rest <= 1.0, `the pause that remains is a natural one (${rest})`);
+  assert.ok(keep[1].end >= 20.4 && keep[1].end <= 20.6);
+  assert.equal(restFor(0.8), 0.8);
+  assert.ok(restFor(10) <= 1.0);
+});
+
+test("sound is judged against the recording's own levels: quiet endings count", () => {
+  // A word that decays to -45 dB in a room at -60 dB is still sound.
+  const recorded = levelsWith([[1, 3]], 6);
+  for (let i = 300; i < 340; i += 1) recorded.db[i] = -45;
+  const profile = profileLevels(recorded);
+  assert.ok(profile.threshold < -45 && profile.threshold > -60);
+  assert.deepEqual(soundRegions(recorded, profile), [{ start: 1, end: 3.4 }]);
+  assert.equal(profile.gated, false);
+  const gated = levelsWith([[1, 3]], 6);
+  gated.db = gated.db.map((value) => (value === -60 ? -120 : value));
+  assert.equal(profileLevels(gated).gated, true);
+});
+
+test("a cut inside sound fails; a deliberate one can be allowed; an old ingest fails", () => {
+  // The first range ends at 9.5 s while speech runs to 9.6 s.
+  const keep = [{ start: 2, end: 9.5 }, { start: 20, end: 30 }];
+  assert.deepEqual(failed(check({ keep })), ["keep.cuts"]);
+  keep[0].allow_cut_in_sound = true;
+  assert.deepEqual(failed(check({ keep })), []);
+  assert.deepEqual(failed(check({}, { levels: null })), ["keep.cuts"]);
+  assert.deepEqual(failed(check({}, { source: { ingested: true, duration: 60 } })), ["keep.cuts"]);
+  const joints = inspectCuts(buildTimeline(edit(), source, 30), levels);
+  assert.equal(joints.length, 1);
+  assert.equal(joints[0].in_sound, null);
+  assert.ok(Math.abs(joints[0].tail - 0.4) < 0.02 && Math.abs(joints[0].lead - 0.3) < 0.02);
+  // Squeezing the pause to nothing is advice, not a failure.
+  const tight = check({ keep: [{ start: 2, end: 9.7 }, { start: 20.2, end: 30 }] });
+  assert.equal(tight.verdict, "pass");
+  assert.ok(tight.advisories.some((advice) => advice.id === "keep.tight"));
+});
+
+test("two loudness curves: a shift in time is measured", () => {
+  const expected = levelsWith([[1, 2], [3, 3.5], [6, 9], [12, 12.4], [15, 19]], 24);
+  const late = { hop: 0.01, db: [...Array(19).fill(-60), ...expected.db].slice(0, expected.db.length) };
+  assert.deepEqual(matchLevels(expected, expected).offset, 0);
+  const match = matchLevels(expected, late);
+  assert.equal(match.offset, 0.19);
+  assert.ok(match.correlation > 0.95);
+});
+
+test("joined audio has the timeline's exact length and takes nothing from the cut", () => {
+  const rate = 3000;
+  const sourceSamples = new Float32Array(rate * 6);
+  for (let i = 0; i < sourceSamples.length; i += 1) sourceSamples[i] = i / rate < 2 ? 0.25 : i / rate < 4 ? 0.9 : 0.5;
+  const timeline = buildTimeline({ keep: [{ start: 0, end: 1.5 }, { start: 4.5, end: 6 }] }, { ingested: true, duration: 6 }, 30);
+  const joined = joinAudio(sourceSamples, 1, rate, timeline, { crossfade: 0.03 });
+  assert.equal(joined.length, rate * 3);
+  assert.ok(Math.abs(joined[rate * 1] - 0.25) < 1e-6);
+  assert.ok(Math.abs(joined[rate * 2] - 0.5) < 1e-6);
+  assert.ok(joined.every((value) => value < 0.8), "nothing of the removed middle (0.9) is heard");
+  assert.equal(joined[0], 0);
+  const toned = joinAudio(new Float32Array(rate * 6), 1, rate, timeline, { roomTone: 0.001 });
+  const rms = Math.sqrt(toned.reduce((sum, value) => sum + value * value, 0) / toned.length);
+  assert.ok(rms > 0.0003 && rms < 0.003, `room tone is present and very quiet (${rms})`);
+  assert.equal(levelsFromSamples(new Float32Array(300), rate).db[0], -120);
 });
 
 test("draft: transcript text becomes captions that fit and do not overlap", () => {

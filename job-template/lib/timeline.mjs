@@ -20,7 +20,7 @@ export function normalizeKeep(keep, sourceDuration) {
     const start = Math.max(0, Number(range?.start));
     const end = Math.min(sourceDuration, Number(range?.end));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    ranges.push({ start, end, note: range.note });
+    ranges.push({ start, end, note: range.note, cutInSound: range.allow_cut_in_sound === true });
   }
   ranges.sort((a, b) => a.start - b.start);
   return ranges;
@@ -69,6 +69,7 @@ export function buildTimeline(edit, source, fps) {
       frames,
       outStartFrame,
       note: range.note,
+      cutInSound: range.cutInSound === true,
     });
     outStartFrame += frames;
     previousEndFrame = srcEndFrame;

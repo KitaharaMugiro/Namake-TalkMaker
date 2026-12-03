@@ -27,9 +27,10 @@ iPhone 単体のカメラアプリで撮る場合は、「設定 > カメラ > �
 ## 収録のあと（エージェントがやること）
 
 ```sh
-npm run ingest -- <収録ファイルのパス>   # 素材をそろえる（サイズ・フレームレート・音声・無音区間）
+npm run ingest -- <収録ファイルのパス>   # 素材をそろえる（サイズ・フレームレート・音と映像の時計・音の大きさ）
 npm run transcribe    # 文字起こし
-npm run draft         # 編集計画の下書き（無音を抜く・字幕を置く）
+npm run draft         # 編集計画の下書き（長い間を短くする・字幕を置く）
+npm run cuts          # 継ぎ目の一覧（残した余韻・息・間、音の中に入った端）
 npm run validate      # 検査（合否と助言）
 npm run preview       # 半分のサイズで書き出し → output/preview.mp4
 npm run still -- --at=12.5   # 完成動画の12.5秒の静止画
