@@ -145,3 +145,19 @@ test("transcripts from whisper, whisper.cpp and SRT normalise to the same shape"
   ]);
   assert.throws(() => normalizeTranscript({}), /読めません/);
 });
+
+test("review sparse comparisons and lists without blocking export", () => {
+  const review = (component, props, start = 22) => check({
+    overlays: [{ id: "example", component, layout: "full", start, end: start + 4, props }],
+  }, { components: [component] });
+  const bare = { left: { title: "直通", lines: [" "] }, right: { title: "各停" } };
+  const result = review("Compare", bare);
+  assert.equal(result.verdict, "pass");
+  assert.match(result.advisories.find((a) => a.id === "picture.headings").message, /example/);
+  const details = { left: { ...bare.left, lines: ["乗車20分"] }, right: { ...bare.right, lines: ["乗車25分"] } };
+  assert.ok(!review("Compare", details).advisories.some((a) => a.id === "picture.headings"));
+  const list = review("KeyPoints", { points: ["待ち時間", "乗車時間"] });
+  assert.equal(list.verdict, "pass");
+  assert.ok(list.advisories.some((a) => a.id === "picture.list"));
+  assert.ok(!review("KeyPoints", {}, 12).advisories.some((a) => a.id === "picture.list"));
+});
