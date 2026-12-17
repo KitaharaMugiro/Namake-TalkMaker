@@ -346,6 +346,17 @@ function collectAdvice({ edit, timeline, source, transcript, silences, script, p
   }
 
   const staged = resolveOverlays(timeline, edit);
+  const hasDetail = (column) =>
+    Array.isArray(column?.lines) && column.lines.some((line) => typeof line === "string" && line.trim());
+  for (const { id, component, props, from } of staged) {
+    const where = `${formatTimestamp(from / fps)}（${id}）`;
+    if (component === "Compare" && !hasDetail(props.left) && !hasDetail(props.right)) {
+      push("picture.headings", `${where} は見出しだけの比較です。左右の違いが配置だけで伝わりますか。発言にある具体を同じ軸で比べるか、顔と字幕に戻すことを検討してください。`);
+    }
+    if (component === "KeyPoints") {
+      push("picture.list", `${where} の列挙は、項目を一緒に見ることで何が分かりますか。話す順に字幕を並べ直しただけなら外してください。`);
+    }
+  }
   if (!timeline.virtual && outSeconds > LIMITS.stillStretchSeconds) {
     const still = [];
     let cursor = 0;
@@ -357,7 +368,7 @@ function collectAdvice({ edit, timeline, source, transcript, silences, script, p
       cursor = Math.max(cursor, overlay.to);
     }
     if (still.length > 0) {
-      push("picture.still", `顔だけの画が${LIMITS.stillStretchSeconds}秒以上続く区間があります: ${still.slice(0, 6).join("、")}。話が具体的なら顔だけで十分なので、考え方の話のところだけ図や一言を足すか検討してください。`);
+      push("picture.still", `顔だけの画が${LIMITS.stillStretchSeconds}秒以上続く区間があります: ${still.slice(0, 6).join("、")}。表情と話の展開で引き込めるか確かめてください。長さだけを理由に図や一言を足す必要はありません。`);
     }
   }
 
