@@ -186,7 +186,7 @@ const base64 = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0
 
 async function loadTemplate() {
   if (templateCache) return templateCache;
-  const files = await fetch("job-files.json").then((response) => {
+  const files = await fetch("job-files.json", { cache: "no-cache" }).then((response) => {
     if (!response.ok) throw new Error(`job-files.json を読めませんでした（${response.status}）`);
     return response.json();
   });

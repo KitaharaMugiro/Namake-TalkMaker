@@ -37,6 +37,8 @@ export const colors = Object.fromEntries((Object.keys(fallback) as Role[]).map((
 
 // ---- type -----------------------------------------------------------------
 
+export const thumbnail = tokens.thumbnail;
+
 export const fontFamily = fontStack(styleJson) as string;
 
 type StepName = "display" | "headline" | "title" | "telop" | "label" | "caption" | "note";

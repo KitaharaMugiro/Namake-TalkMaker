@@ -10,6 +10,7 @@
 // Remotion from downloading its own.
 
 import fs from "node:fs";
+import { makeThumbnail } from "./thumbnail.mjs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { runChecks } from "../lib/checks.mjs";
@@ -145,8 +146,9 @@ async function main() {
   if (mode === "studio") process.exitCode = await remotion(["studio", ENTRY]);
   else if (mode === "preview") await preview(flags);
   else if (mode === "still") await still(flags);
+  else if (mode === "thumbnail") await makeThumbnail(flags, remotion);
   else if (mode === "build") await build();
-  else throw new Error("studio・preview・still・build のどれかを指定してください。");
+  else throw new Error("studio・preview・still・thumbnail・build のどれかを指定してください。");
 }
 
 main().catch(fail);

@@ -28,7 +28,7 @@ function main() {
     { id: "preview", who: "エージェント", title: "プレビューで確かめる", done: exists("output/preview.mp4"), next: "npm run validate → npm run preview" },
     { id: "build", who: "エージェント", title: "完成版を書き出す", done: Boolean(final) && final.fingerprint === fingerprint(), next: "npm run build" },
     { id: "watch", who: "本人", title: "本人が通しで見る", done: /本人の通し視聴\s*[:：]\s*済/.test(review), next: "output/final.mp4 を最後まで見て、reports/review.md に記録する" },
-    { id: "publish", who: "本人", title: "公開の準備", done: exists("publish/youtube.md"), next: "npm run publish-kit のあと、タイトル・概要欄・サムネの言葉を決める" },
+    { id: "publish", who: "エージェント", title: "公開の準備", done: exists("publish/youtube.md"), next: "npm run publish-kit のあと、タイトルと概要欄を決め、サムネイルで顔全体を隠す" },
   ];
   const next = steps.find((step) => !step.done) ?? null;
   const result = { title: project.title, slug: project.slug, steps: steps.map(({ id, who, title, done }) => ({ id, who, title, done })), next };

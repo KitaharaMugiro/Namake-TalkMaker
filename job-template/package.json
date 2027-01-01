@@ -15,6 +15,7 @@
     "still": "node scripts/render.mjs still",
     "build": "node scripts/render.mjs build",
     "publish-kit": "node scripts/publish-kit.mjs",
+    "thumbnail": "node scripts/render.mjs thumbnail",
     "typecheck": "tsc --noEmit",
     "route": "node scripts/route.mjs"
   },

@@ -42,6 +42,12 @@ npm run publish-kit   # チャプターと公開メモ
 - 文字起こしの道具が無いときは、CapCut などで作った字幕を `npm run transcribe -- --import=<SRTファイル>` で取り込めます。
 - 部分だけ確かめるときは `npm run preview -- --from=30 --to=50`（完成動画の秒）。
 
+## 声とサムネイルの確認
+
+取り込み時に声のこもりを抑えます。`output/voice-comparison.wav` で原音と補正後の声を聴き比べます。声の下処理を「そのまま」にした場合は補正しません。
+
+公開タイトルを `publish/title.txt` に保存し、`npm run thumbnail` で全文を使ったサムネイルを作ります。収録映像を背景にする場合は `AGENTS.md` の手順に従い、顔全体が隠れていることを目で確認します。
+
 ## 本人が最後にやること
 
 `output/final.mp4` を最後まで見て、`reports/review.md` の「本人の通し視聴」を「済」に書き換える。完成の検査の合否には入りませんが、書くまでは `npm run status` に「本人が通しで見る」が残り、検査も強い助言を出し続けます。

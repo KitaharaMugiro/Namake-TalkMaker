@@ -15,16 +15,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { compareVoice, voiceProfile } from "./voice.mjs";
 import {
   MEDIA_EXTENSIONS, fail, ffprobe, measureLoudness, parseArgs, prepare, readJson, rel, root, run, writeJson,
 } from "./lib.mjs";
 
 const HDR_TRANSFERS = ["arib-std-b67", "smpte2084"];
-const CLEANUP = {
-  off: null,
-  light: "highpass=f=70",
-  denoise: "highpass=f=70,afftdn=nf=-25",
-};
 
 function findRecording(positional) {
   if (positional[0]) {
@@ -93,8 +89,7 @@ async function main() {
   }
 
   const cleanupName = typeof flags.cleanup === "string" ? flags.cleanup : (project.audio?.cleanup ?? "light");
-  if (!(cleanupName in CLEANUP)) throw new Error(`--cleanup は ${Object.keys(CLEANUP).join("・")} のどれかです。`);
-  const audioFilters = [CLEANUP[cleanupName], "aresample=48000"].filter(Boolean).join(",");
+  const profile = await voiceProfile(recording, cleanupName);
 
   const target = rel("public", "source.mp4");
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -103,7 +98,7 @@ async function main() {
     "-hide_banner", "-loglevel", "error", "-y", "-i", recording,
     "-map", "0:v:0", "-map", "0:a:0",
     "-vf", `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps},format=yuv420p`,
-    "-af", audioFilters,
+    "-af", profile.filter,
     "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-g", String(fps),
     "-c:a", "aac", "-b:a", "192k", "-ac", "2",
     "-movflags", "+faststart", target,
@@ -127,6 +122,10 @@ async function main() {
     advisories.push(`声がかなり小さく録れています（${loudness.integrated} LUFS）。仕上げで持ち上げますが、ノイズも一緒に上がります。マイクを口に近づけると改善します。`);
   }
 
+  const lead = silences.find(s => s.start < 0.15);
+  const start = Math.max(0, Math.min(duration - 7, (lead?.end ?? 0) - 0.15));
+  const comparison = await compareVoice(recording, target, +start.toFixed(3));
+  if (!comparison) advisories.push("比較区間の声を測れませんでした。発話がある箇所で原音と補正後の音を聴き比べてください。");
   const source = {
     ingested: true,
     recording: relativeRecording,
@@ -145,6 +144,7 @@ async function main() {
       duration: Math.round(Number(probe.format.duration) * 1000) / 1000,
     },
     audio_cleanup: cleanupName,
+    voice: { ...profile, comparison },
     loudness,
     silence_count: silences.length,
     advisories,
@@ -152,6 +152,7 @@ async function main() {
   writeJson("work/source.json", source);
 
   console.log(JSON.stringify(source, null, 2));
+  if (comparison) console.error("output/voice-comparison.wav で原音と取り込み後の声を順に聴き、こもりや語尾を確認してください。");
   console.error(`\n取り込みました（${duration}秒）。次は npm run transcribe です。`);
   for (const note of advisories) console.error(`助言: ${note}`);
 }

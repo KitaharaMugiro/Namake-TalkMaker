@@ -57,6 +57,8 @@ sh("node", [path.join(repo, "src/cli/main.mjs"), "generate", path.join(work, "re
 if (!fs.existsSync(path.join(job, "node_modules"))) sh("npm", ["install", "--no-audit", "--no-fund"]);
 
 npm("ingest");
+const comparison = readJson("work/source.json").voice.comparison;
+if (!comparison || !fs.existsSync(path.join(job, "output/voice-comparison.wav"))) throw new Error("missing voice comparison");
 writeJson("work/whisper-fixture.json", {
   segments: [
     { start: 0.7, end: 5.9, text: "散歩は続けようと思わないほうが、結果として長く続きます。三か月やってみて分かったことを、今日は順番に話します。" },
@@ -114,5 +116,14 @@ if (!flags.has("--no-render")) {
   if (unwatched.status !== 0) throw new Error("validate --final failed only because the person has not watched it");
   if (!unwatched.stdout.includes("final.watched")) throw new Error("validate --final did not mention that the person has not watched it");
   npm("publish-kit");
+  fs.writeFileSync(path.join(job, "publish/title.txt"), request.title + "\n");
+  npm("thumbnail", "--", "--at=2", "--break=5");
+  npm("thumbnail", "--", "--check");
+  const words = fs.readFileSync(path.join(job, "publish/thumbnail.txt"), "utf8");
+  if (words.replaceAll("\n", "") !== request.title) throw new Error("thumbnail title changed");
+  fs.writeFileSync(path.join(job, "publish/title.txt"), request.title + "！\n");
+  const outdated = sh("npm", ["run", "-s", "thumbnail", "--", "--check"], job, { allowFail: true });
+  if (outdated === 0) throw new Error("stale thumbnail accepted");
+  fs.writeFileSync(path.join(job, "publish/title.txt"), request.title + "\n");
 }
 console.error("\ne2e: ok");

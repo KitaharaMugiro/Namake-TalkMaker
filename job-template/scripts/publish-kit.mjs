@@ -3,7 +3,7 @@
 // publish/chapters.txt  chapter timestamps of the finished video, recomputed
 //                       from plan/edit.json every time (paste into the
 //                       description; never edit by hand)
-// publish/youtube.md    title, description and thumbnail words — created once
+// publish/youtube.md    title, description and thumbnail checks — created once
 //                       as a form to fill in, never overwritten
 
 import { buildTimeline, formatTimestamp, resolveChapters } from "../lib/timeline.mjs";
@@ -35,9 +35,9 @@ function main() {
         "候補:",
         candidates,
         "",
-        "## サムネイルの言葉",
+        "## サムネイル",
         "",
-        "（顔の横に置く一言。タイトルと同じ言葉を繰り返さない）",
+        "公開タイトルの全文を使い、顔全体を隠す。手順は AGENTS.md に従う。",
         "",
         "## 概要欄",
         "",
