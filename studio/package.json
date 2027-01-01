@@ -1,0 +1,10 @@
+{
+  "name": "namake-studio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hyperframes": "0.10.85",
+    "three": "0.188.0",
+    "puppeteer-core": "26.3.0"
+  }
+}

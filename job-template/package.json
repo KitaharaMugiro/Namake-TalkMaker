@@ -15,7 +15,8 @@
     "still": "node scripts/render.mjs still",
     "build": "node scripts/render.mjs build",
     "publish-kit": "node scripts/publish-kit.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "route": "node scripts/route.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.548",

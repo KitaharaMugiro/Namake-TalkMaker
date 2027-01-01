@@ -8,3 +8,6 @@ _site/
 channel/
 requests/
 jobs/
+
+# Local renderers, models and app bundles
+.studio/

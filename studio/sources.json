@@ -1,0 +1,15 @@
+{
+  "hyperframes": {"repo":"heygen-com/hyperframes","version":"0.10.85"},
+  "manim": {"repo":"ManimCommunity/manim","version":"0.22.1"},
+  "moviepy": {"repo":"Zulko/moviepy","version":"2.2.1"},
+  "ComfyUI": {"repo":"Comfy-Org/ComfyUI","ref":"v0.50.0"},
+  "three": {"repo":"mrdoob/three.js","version":"0.188.0"},
+  "mcp-for-blender": {"repo":"ahujasid/mcp-for-blender","version":"2.7.1","formerly":"ahujasid/blender-mcp","app":"https://download.blender.org/release/Blender5.3/blender-5.3.1-macos-arm64.dmg","sha256":"06033f8b57a87dc29cd93ad0046cb9b8aabfdcc7f03414bf31d652670da7288f"},
+  "Wan2.2": {"repo":"Wan-Video/Wan2.2","ref":"1ea34ff48f87168174e12956e200b1d908b1c5ff","workflow":"studio/wan.json"},
+  "OpenCut": {"repo":"OpenCut-app/editor","formerly":"OpenCut-app/OpenCut","url":"https://opencut.app/"},
+  "FFmpeg": {"repo":"FFmpeg/FFmpeg","version":"7.1"},
+  "LosslessCut": {"repo":"mifi/lossless-cut","version":"3.70.2","app":"https://github.com/mifi/lossless-cut/releases/download/v3.70.2/LosslessCut-mac-arm64.dmg","sha256":"3c0e2b3ec25fec66cf0cef343450d9a333e4bba5d64456c34cd18e891a3f5947"},
+  "fish-speech": {"repo":"fishaudio/fish-speech","ref":"0f8a12e8a651062fdee9c33a894bdccd3a8513f1"},
+  "chatterbox": {"repo":"resemble-ai/chatterbox","ref":"cc812d31d4a9b05452a1b906b086f5417a4cbd4a","model":"ResembleAI/chatterbox","revision":"5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18","files":["grapheme_mtl_merged_expanded_v1.json","conds.pt","Cangjie5_TC.json","ve.pt","s3gen.pt","t3_mtl23ls_v2.safetensors"]},
+  "audiocraft": {"repo":"facebookresearch/audiocraft","ref":"896ec7c47f5e5d1e5aa1e4b260c4405328bf009d"}
+}

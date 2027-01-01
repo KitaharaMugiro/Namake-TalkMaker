@@ -142,7 +142,7 @@ export function createServer(root) {
   return server;
 }
 
-const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url).pathname);
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url));
 if (isMain) {
   const rootArg = process.argv.slice(2).find((arg) => arg.startsWith("--root="));
   const root = fs.realpathSync(path.resolve(rootArg ? rootArg.slice(7) : process.cwd()));

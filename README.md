@@ -34,6 +34,10 @@
 
 ## 使い方
 
+### 動画制作の道具を選ぶ
+
+`npm run tools` で導入状況を表示し、`npm run route -- "依頼文"` で使う道具を選べます。各ツールの使い方と導入状況は[動画作成ガイド](studio/README.md)にまとめました。
+
 ### フォームから（いちばん手軽）
 
 1. [入力フォーム](https://kitaharamugiro.github.io/Namake-TalkMaker/)を埋めて「ジョブのZIPを生成」を押す。必須はタイトルとフォルダ名だけです。
@@ -154,6 +158,8 @@ node src/cli/main.mjs version
 
 ## この版で確かめたこと・確かめていないこと
 
+Apple M2 Pro の Mac で合成素材の取り込みから完成版の検査まで通りました。日本語を含むパスでも MCP サーバーが起動し、SDK のクライアントと通信できました。撮影した素材の取り込みや、生成モデルを使った実写風の動画制作は試していません。
+
 図解の助言は Node 24 のテストで、見出しだけの比較と項目の列挙に助言が出ても合否を変えないこと、カットで消えた列挙には助言が出ないことを確認しました。実際の視聴維持率や話者の印象への効果は未検証です。
 
 **確かめたこと**（Linux、Node 22、ffmpeg、Remotion 4.0.548、Chrome）
@@ -167,8 +173,8 @@ node src/cli/main.mjs version
 
 **確かめていないこと**
 
-- **Mac での実行**、および **iPhone・Mac で実際に撮った素材**での取り込み
-- Claude Desktop など実際の MCP クライアントへの登録（SDK のクライアントでのみ確かめました）
+- iPhone・Mac で実際に撮った素材の取り込み
+- Claude Desktop での MCP 接続と、Codex のチャットからの直接呼び出し
 - Safari・Firefox でのフォーム（Chrome でのみ確かめました）
 - **文字起こしの道具（mlx-whisper・whisper・whisper.cpp）の呼び出し**。引数は各道具の仕様に合わせて書いていますが、この環境には道具が無く、実行していません。動かないときは `--import` で字幕ファイルを取り込めます
 - HDR で撮った素材（検出して助言を出すだけで、色の変換はしません）
@@ -180,6 +186,8 @@ node src/cli/main.mjs version
 - フォームからの収録ファイルの添付（意図的に入れていません。パスを別途渡します）
 
 ## 利用条件
+
+- 動画制作の追加ツールのうち HyperFrames と Puppeteer は Apache-2.0、Three.js・Manim・MoviePy・Chatterbox は MIT、ComfyUI と Blender MCP は GPL-3.0 系、LosslessCut は GPL-2.0 系です。外部のモデルや素材については[動画作成ガイド](studio/README.md)と各配布元の条件を確認してください。
 
 - レンダーに使う Remotion は本体に同梱せず、ジョブが `npm install` で導入します。個人と小さな会社では無料ですが、一定以上の規模の会社での利用には別の条件があります（https://www.remotion.dev/license ）。
 - MCP サーバーは `@modelcontextprotocol/sdk`（MIT）を使います。コア・CLI・フォームはこれに依存しません。

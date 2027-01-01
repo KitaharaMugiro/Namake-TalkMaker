@@ -13,7 +13,10 @@
     "example": "node src/cli/main.mjs generate examples/sample/request.json --out=jobs --human",
     "e2e": "node tools/e2e.mjs",
     "site": "node tools/build-site.mjs",
-    "mcp": "node src/mcp/server.mjs"
+    "mcp": "node src/mcp/server.mjs",
+    "route": "node job-template/scripts/route.mjs",
+    "tools": "node job-template/scripts/route.mjs --doctor",
+    "video": "node src/host/studio.mjs"
   },
   "devDependencies": {
     "budoux": "0.10.5"
