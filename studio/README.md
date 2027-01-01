@@ -2,7 +2,7 @@
 
 Codex の「動画作成」で、作りたい動画をそのまま伝えてください。たとえば「商品を回転させる15秒の縦型広告を作って。ナレーションはなしで」と頼めます。収録した動画を編集する場合は、素材のパスも添えてください。
 
-この Mac では [Namake-TalkMaker](https://github.com/KitaharaMugiro/Namake-TalkMaker) の `studio/local-video` ブランチを使います。作業場所は `~/Documents/Codex/動画作成` です。以前の作業用コピーと GitHub の main は変更していません。
+[公開サイト](https://kitaharamugiro.github.io/Namake-TalkMaker/)からダウンロードした ZIP を展開し、ジョブのフォルダで `npm run route` を実行すると、依頼に合う道具が表示されます。動画制作アプリや生成モデルは ZIP に含まれません。以下の手順では [Namake-TalkMaker](https://github.com/KitaharaMugiro/Namake-TalkMaker) のルートから作業を始めます。
 
 ## 道具を選ぶ
 
